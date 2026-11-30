@@ -66,7 +66,7 @@ class MIDH_AI_Plugin {
         register_setting('midh_ai_settings_group', self::OPTION_MODEL, array(
             'type' => 'string',
             'sanitize_callback' => 'sanitize_text_field',
-            'default' => 'gemini-1.5-flash',
+            'default' => 'gemini-1.5-flash-latest',
         ));
 
         register_setting('midh_ai_settings_group', self::OPTION_PROMPT, array(
@@ -521,11 +521,12 @@ Directives : Réponds toujours de manière courtoise, concise, chaleureuse et ri
                             </th>
                             <td>
                                 <select id="<?php echo esc_attr(self::OPTION_MODEL); ?>" name="<?php echo esc_attr(self::OPTION_MODEL); ?>">
-                                    <option value="gemini-1.5-flash" <?php selected($current_model, 'gemini-1.5-flash'); ?>>Gemini 1.5 Flash (Recommandé : ultra-rapide et gratuit)</option>
-                                    <option value="gemini-1.5-pro" <?php selected($current_model, 'gemini-1.5-pro'); ?>>Gemini 1.5 Pro (Raisonnement juridique approfondi)</option>
-                                    <option value="gemini-2.0-flash-exp" <?php selected($current_model, 'gemini-2.0-flash-exp'); ?>>Gemini 2.0 Flash (Nouvelle génération)</option>
+                                    <option value="gemini-1.5-flash-latest" <?php selected($current_model, 'gemini-1.5-flash-latest'); ?>>Gemini 1.5 Flash (Recommandé : ultra-rapide)</option>
+                                    <option value="gemini-1.5-pro-latest" <?php selected($current_model, 'gemini-1.5-pro-latest'); ?>>Gemini 1.5 Pro (Raisonnement juridique approfondi)</option>
+                                    <option value="gemini-2.0-flash" <?php selected($current_model, 'gemini-2.0-flash'); ?>>Gemini 2.0 Flash (Nouvelle génération)</option>
+                                    <option value="gemini-pro" <?php selected($current_model, 'gemini-pro'); ?>>Gemini Pro (Legacy)</option>
                                 </select>
-                                <p class="description">Le modèle <code>gemini-1.5-flash</code> offre le meilleur équilibre entre vitesse de génération et précision en français.</p>
+                                <p class="description">Sélectionnez le modèle Google Gemini à interroger.</p>
                             </td>
                         </tr>
 

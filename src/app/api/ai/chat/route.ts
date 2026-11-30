@@ -237,48 +237,70 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Modèle officiel Google AI Studio (fallback automatique si version exp expirée)
-    const modelName = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    // Liste des modèles compatibles dans l'ordre de priorité Google AI Studio
+    const candidateModels = [
+      process.env.GEMINI_MODEL,
+      'gemini-1.5-flash-latest',
+      'gemini-1.5-pro-latest',
+      'gemini-2.0-flash',
+      'gemini-pro',
+    ].filter(Boolean) as string[];
 
-    let response = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents,
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: 800,
-        },
-      }),
-    });
+    let lastErrorStatus = 500;
+    let lastErrorText = '';
+    let successData: any = null;
 
-    // Si le modèle flash échoue (ex: 404), tenter avec gemini-2.0-flash
-    if (!response.ok && modelName !== 'gemini-2.0-flash') {
-      const fallbackModelUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const retryRes = await fetch(fallbackModelUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents,
-          generationConfig: { temperature: 0.4, maxOutputTokens: 800 },
-        }),
-      });
-      if (retryRes.ok) {
-        response = retryRes;
+    for (const model of candidateModels) {
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      try {
+        const response = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents,
+            generationConfig: {
+              temperature: 0.4,
+              maxOutputTokens: 800,
+            },
+          }),
+        });
+
+        if (response.ok) {
+          successData = await response.json();
+          break;
+        } else {
+          lastErrorStatus = response.status;
+          lastErrorText = await response.text();
+          console.warn(`[MIDH AI] Échec avec le modèle ${model} (${response.status}) :`, lastErrorText);
+        }
+      } catch (e) {
+        lastErrorText = (e as Error).message;
       }
     }
 
-    if (!response.ok) {
-      const errText = await response.text();
-      console.warn(`[MIDH AI] Gemini API error (${response.status}):`, errText);
+    if (!successData) {
       const fallbackReply = generateFallbackResponse(userText);
       return NextResponse.json({
         reply: fallbackReply,
-        source: `gemini_api_error_${response.status}`,
-        debug: errText.slice(0, 300),
+        source: `gemini_api_error_${lastErrorStatus}`,
+        debug: lastErrorText.slice(0, 300),
       });
     }
+
+    const candidateText = successData?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+    if (!candidateText) {
+      const fallbackReply = generateFallbackResponse(userText);
+      return NextResponse.json({
+        reply: fallbackReply,
+        source: 'midh_fallback_engine',
+      });
+    }
+
+    return NextResponse.json({
+      reply: candidateText,
+      source: 'gemini_ai',
+    });
 
     const data = await response.json();
     const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
