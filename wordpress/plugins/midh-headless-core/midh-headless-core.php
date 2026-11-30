@@ -2,8 +2,8 @@
 /**
  * Plugin Name: MIDH Headless Core
  * Plugin URI: https://midh-ci.org
- * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 1.9.2 : Compteur dynamique de vues (GET/POST) + Partage social enrichi + Optimisations d'affichage Newsroom Studio.
- * Version: 1.9.2
+ * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.0.0 : Gestion du Mot du Président, Organigramme statutaire, Compteur de vues, Webhooks Next.js et personnalisation MIDH Studio.
+ * Version: 2.0.0
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -13,6 +13,8 @@
 if (!defined('ABSPATH')) {
     exit; // Sécurité : empêcher l'accès direct
 }
+
+if (!class_exists('MIDH_Headless_Core')) :
 
 class MIDH_Headless_Core {
 
@@ -5347,6 +5349,17 @@ class MIDH_Headless_Core {
 
 }
 
-new MIDH_Headless_Core();
+endif;
+
+if (!function_exists('midh_headless_core_init')) {
+    function midh_headless_core_init() {
+        static $instance = null;
+        if (null === $instance) {
+            $instance = new MIDH_Headless_Core();
+        }
+        return $instance;
+    }
+    midh_headless_core_init();
+}
 
 
