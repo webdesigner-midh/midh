@@ -183,7 +183,32 @@ export async function POST(req: NextRequest) {
     const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_KEY;
 
     if (!apiKey) {
-      // Clé non encore configurée : réponse intelligente contextuelle instantanée
+      // 1. Tenter d'interroger la passerelle WordPress MIDH AI qui contient la clé configurée
+      try {
+        const wpRes = await fetch('https://cms.midh-ci.org/wp-json/midh-ai/v1/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: userText,
+            history: messages.slice(-6).map((m) => ({ role: m.role, content: m.content })),
+          }),
+          cache: 'no-store',
+        });
+
+        if (wpRes.ok) {
+          const wpData = await wpRes.json();
+          if (wpData.success && wpData.reply) {
+            return NextResponse.json({
+              reply: wpData.reply,
+              source: 'gemini_via_wordpress',
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('[MIDH AI] Passerelle WordPress inaccessible:', (err as Error).message);
+      }
+
+      // 2. Moteur de secours local si ni l'environnement ni WordPress ne répondent
       const fallbackReply = generateFallbackResponse(userText);
       return NextResponse.json({
         reply: fallbackReply,

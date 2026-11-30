@@ -97,6 +97,13 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
             },
         ));
 
+        // Route de chat public pour la bulle flottante du site
+        register_rest_route('midh-ai/v1', '/chat', array(
+            'methods'  => 'POST',
+            'callback' => array($this, 'handle_public_chat'),
+            'permission_callback' => '__return_true',
+        ));
+
         // Route de consultation de statut de l'IA (publique pour le frontend Next.js)
         register_rest_route('midh-ai/v1', '/status', array(
             'methods'  => 'GET',
@@ -199,6 +206,103 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
             'success' => true,
             'action'  => $action,
             'result'  => $generated_text,
+        ), 200);
+    }
+
+    /**
+     * Traite les requêtes de chat citoyen pour la bulle flottante du site public
+     */
+    public function handle_public_chat($request) {
+        $params = $request->get_json_params();
+        $user_message = isset($params['message']) ? sanitize_text_field($params['message']) : '';
+        $history = isset($params['history']) && is_array($params['history']) ? $params['history'] : array();
+
+        if (empty($user_message)) {
+            return new WP_Error('empty_message', 'Message vide.', array('status' => 400));
+        }
+
+        $api_key = get_option(self::OPTION_API_KEY);
+        if (defined('GEMINI_API_KEY') && !empty(GEMINI_API_KEY)) {
+            $api_key = GEMINI_API_KEY;
+        }
+
+        if (empty($api_key)) {
+            return new WP_Error('missing_key', 'Clé API Gemini non configurée dans WordPress.', array('status' => 500));
+        }
+
+        $model = get_option(self::OPTION_MODEL, 'gemini-1.5-flash');
+
+        $system_knowledge = "Tu es MIDH AI, l'assistant virtuel officiel du Mouvement Ivoirien des Droits Humains (MIDH).
+Informations certifiées :
+- Nature : ONG laïque, indépendante et apolitique fondée le 8 octobre 2000 en Côte d'Ivoire.
+- Gouvernance : Me COULIBALY Brahima (Président du Conseil d'Administration, Avocat au Barreau), DAHOU Amadou (Secrétaire Général), OUATTARA Dousso (Trésorier Général).
+- Siège : Abidjan, Cocody Angré, Carrefour les Oscars.
+- Téléphone & Urgence : +225 01 01 49 87 39. Email : info@midh-ci.org.
+- 14 domaines d'action : Élections, Bonne gouvernance, Éducation, Santé, Lutte contre la corruption, Violences basées sur le genre (VBG), Environnement, Sécurité des défenseur·es, Jeunesse, Autonomisation des femmes, Protection de l'enfance, Formation professionnelle, État de droit, Cohésion sociale.
+- Missions : Assistance juridique gratuite aux victimes, parajuristes, cliniques juridiques mobiles.
+- Dons : /don (Wave, Orange Money, MTN, Moov, Carte bancaire). Bénévolat : /benevolat.
+Directives : Réponds toujours de manière courtoise, concise, chaleureuse et rigoureuse en français. Reste strictement dans le cadre des missions du MIDH et des droits humains.";
+
+        $contents = array(
+            array(
+                'role' => 'user',
+                'parts' => array(array('text' => $system_knowledge . "\n\nContexte : l'utilisateur s'adresse à MIDH AI."))
+            ),
+            array(
+                'role' => 'model',
+                'parts' => array(array('text' => "Bonjour ! Je suis MIDH AI, l'assistant virtuel officiel du MIDH. En quoi puis-je vous aider ?"))
+            )
+        );
+
+        // Ajout des derniers échanges de l'historique
+        $recent = array_slice($history, -6);
+        foreach ($recent as $item) {
+            if (isset($item['content']) && !empty($item['content'])) {
+                $role = (isset($item['role']) && $item['role'] === 'assistant') ? 'model' : 'user';
+                $contents[] = array(
+                    'role' => $role,
+                    'parts' => array(array('text' => sanitize_text_field($item['content'])))
+                );
+            }
+        }
+
+        // Ajout du message actuel
+        $contents[] = array(
+            'role' => 'user',
+            'parts' => array(array('text' => $user_message))
+        );
+
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($api_key);
+
+        $response = wp_remote_post($url, array(
+            'headers' => array('Content-Type' => 'application/json'),
+            'body'    => json_encode(array(
+                'contents' => $contents,
+                'generationConfig' => array(
+                    'temperature' => 0.4,
+                    'maxOutputTokens' => 600,
+                )
+            )),
+            'timeout' => 25,
+        ));
+
+        if (is_wp_error($response)) {
+            return new WP_Error('gemini_error', $response->get_error_message(), array('status' => 500));
+        }
+
+        $status_code = wp_remote_retrieve_response_code($response);
+        $res_body = json_decode(wp_remote_retrieve_body($response), true);
+
+        if ($status_code !== 200 || !isset($res_body['candidates'][0]['content']['parts'][0]['text'])) {
+            return new WP_Error('gemini_api_error', 'Erreur de génération Gemini.', array('status' => 500));
+        }
+
+        $reply = $res_body['candidates'][0]['content']['parts'][0]['text'];
+
+        return new WP_REST_Response(array(
+            'success' => true,
+            'reply'   => $reply,
+            'source'  => 'gemini_via_wordpress',
         ), 200);
     }
 
