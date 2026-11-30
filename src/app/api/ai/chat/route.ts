@@ -248,7 +248,7 @@ export async function POST(req: NextRequest) {
 
     let lastErrorStatus = 500;
     let lastErrorText = '';
-    let successData: any = null;
+    let successData: { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> } | null = null;
 
     for (const model of candidateModels) {
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -288,22 +288,6 @@ export async function POST(req: NextRequest) {
     }
 
     const candidateText = successData?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-    if (!candidateText) {
-      const fallbackReply = generateFallbackResponse(userText);
-      return NextResponse.json({
-        reply: fallbackReply,
-        source: 'midh_fallback_engine',
-      });
-    }
-
-    return NextResponse.json({
-      reply: candidateText,
-      source: 'gemini_ai',
-    });
-
-    const data = await response.json();
-    const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
 
     if (!candidateText) {
       const fallbackReply = generateFallbackResponse(userText);
