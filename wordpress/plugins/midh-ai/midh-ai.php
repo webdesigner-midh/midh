@@ -3,7 +3,7 @@
  * Plugin Name: MIDH AI
  * Plugin URI: https://midh-ci.org
  * Description: Assistant d'intelligence artificielle officiel du Mouvement Ivoirien des Droits Humains (MIDH). Assistant éditorial pour la rédaction d'articles et projets dans Gutenberg (Google Gemini), et moteur de connaissances pour le chatbot citoyen.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -13,6 +13,8 @@
 if (!defined('ABSPATH')) {
     exit; // Sécurité : empêcher l'accès direct
 }
+
+if (!class_exists('MIDH_AI_Plugin')) :
 
 class MIDH_AI_Plugin {
 
@@ -557,4 +559,15 @@ Directives : Réponds toujours de manière courtoise, concise, chaleureuse et ri
     }
 }
 
-new MIDH_AI_Plugin();
+endif;
+
+if (!function_exists('midh_ai_init')) {
+    function midh_ai_init() {
+        static $instance = null;
+        if (null === $instance) {
+            $instance = new MIDH_AI_Plugin();
+        }
+        return $instance;
+    }
+    midh_ai_init();
+}
