@@ -36,18 +36,7 @@ export const OFFICIAL_SITE_OPTIONS: MIDHSiteOptions = {
     vision: "Une société ivoirienne démocratique, équitable et pacifiée, où la dignité inhérente à toute personne humaine est garantie et protégée par un État de droit exemplaire.",
     values: "Indépendance, intégrité, solidarité, non-discrimination, vérité factuelle et engagement désintéressé au service des populations les plus vulnérables.",
     teamPhotoUrl: "/images/midh-team-group.jpg",
-    presidentWord: {
-      title: "Le Mot du Président",
-      badge: "Message Institutionnel",
-      quote: "Défendre la dignité humaine n'est pas un vain mot, c'est un combat quotidien pour la justice, l'égalité et l'État de droit en Côte d'Ivoire.",
-      content: "Depuis sa création le 8 octobre 2000, le Mouvement Ivoirien des Droits Humains (MIDH) s'est tenu aux côtés des plus vulnérables, bravant les crises pour faire résonner la voix de la justice et du droit. Aujourd'hui plus que jamais, notre détermination reste inébranlable pour bâtir une société équitable, respectueuse des libertés fondamentales de chaque citoyenne et citoyen.",
-      presidentName: "Me COULIBALY Brahima",
-      presidentRole: "Président du Conseil d'Administration",
-      presidentSubRole: "Avocat au Barreau",
-      photoUrl: "https://cms.midh-ci.org/wp-content/uploads/2026/10/WhatsApp-Image-2026-10-14-at-15.21.15-2.webp",
-      imagePosition: "left",
-      signatureNote: "Mandat 2024 – Présent • Abidjan, Côte d'Ivoire",
-    },
+    presidentWord: undefined,
   },
 };
 

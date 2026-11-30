@@ -8,22 +8,20 @@ interface PresidentWordSectionProps {
 }
 
 export default function PresidentWordSection({ presidentWord }: PresidentWordSectionProps) {
-  const title = presidentWord?.title || 'Le Mot du Président';
-  const badge = presidentWord?.badge || 'Message Institutionnel';
-  const quote =
-    presidentWord?.quote ||
-    "Défendre la dignité humaine n'est pas un vain mot, c'est un combat quotidien pour la justice, l'égalité et l'État de droit en Côte d'Ivoire.";
-  const content =
-    presidentWord?.content ||
-    "Depuis sa création le 8 octobre 2000, le Mouvement Ivoirien des Droits Humains (MIDH) s'est tenu aux côtés des plus vulnérables, bravant les crises pour faire résonner la voix de la justice et du droit. Aujourd'hui plus que jamais, notre détermination reste inébranlable pour bâtir une société équitable, respectueuse des libertés fondamentales de chaque citoyenne et citoyen.";
-  const presidentName = presidentWord?.presidentName || 'Me COULIBALY Brahima';
-  const presidentRole = presidentWord?.presidentRole || "Président du Conseil d'Administration";
-  const presidentSubRole = presidentWord?.presidentSubRole || 'Avocat au Barreau';
-  const photoUrl =
-    presidentWord?.photoUrl ||
-    'https://cms.midh-ci.org/wp-content/uploads/2026/10/WhatsApp-Image-2026-10-14-at-15.21.15-2.webp';
-  const imagePosition = presidentWord?.imagePosition === 'right' ? 'right' : 'left';
-  const signatureNote = presidentWord?.signatureNote || "Mandat 2024 – Présent • Abidjan, Côte d'Ivoire";
+  if (!presidentWord || (!presidentWord.content && !presidentWord.quote)) {
+    return null;
+  }
+
+  const title = presidentWord.title || 'Le Mot du Président';
+  const badge = presidentWord.badge || 'Message Institutionnel';
+  const quote = presidentWord.quote || '';
+  const content = presidentWord.content || '';
+  const presidentName = presidentWord.presidentName || 'Me COULIBALY Brahima';
+  const presidentRole = presidentWord.presidentRole || "Président du Conseil d'Administration";
+  const presidentSubRole = presidentWord.presidentSubRole || 'Avocat au Barreau';
+  const photoUrl = presidentWord.photoUrl || '';
+  const imagePosition = presidentWord.imagePosition === 'right' ? 'right' : 'left';
+  const signatureNote = presidentWord.signatureNote || "Mandat 2024 – Présent • Abidjan, Côte d'Ivoire";
 
   return (
     <section className="bg-surface-container-lowest p-6 sm:p-10 md:p-12 rounded-2xl sm:rounded-3xl border border-outline-variant/30 shadow-sm relative overflow-hidden">

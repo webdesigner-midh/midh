@@ -600,14 +600,14 @@ class MIDH_Headless_Core {
                 'values'       => get_option('midh_about_values', 'Indépendance, intégrité, solidarité, non-discrimination, vérité factuelle et engagement désintéressé au service des populations les plus vulnérables.'),
                 'teamPhotoUrl' => get_option('midh_about_team_photo', '/images/midh-team-group.jpg'),
                 'presidentWord' => array(
-                    'title'             => get_option('midh_president_title', 'Le Mot du Président'),
+                    'title'             => get_option('midh_president_title', ''),
                     'badge'             => get_option('midh_president_badge', 'Message Institutionnel'),
-                    'quote'             => get_option('midh_president_quote', "Défendre la dignité humaine n'est pas un vain mot, c'est un combat quotidien pour la justice, l'égalité et l'État de droit en Côte d'Ivoire."),
-                    'content'           => get_option('midh_president_content', "Depuis sa création le 8 octobre 2000, le Mouvement Ivoirien des Droits Humains (MIDH) s'est tenu aux côtés des plus vulnérables, bravant les crises pour faire résonner la voix de la justice et du droit. Aujourd'hui plus que jamais, notre détermination reste inébranlable pour bâtir une société équitable, respectueuse des libertés fondamentales de chaque citoyenne et citoyen."),
+                    'quote'             => get_option('midh_president_quote', ''),
+                    'content'           => get_option('midh_president_content', ''),
                     'presidentName'     => get_option('midh_president_name', 'Me COULIBALY Brahima'),
                     'presidentRole'     => get_option('midh_president_role', "Président du Conseil d'Administration"),
                     'presidentSubRole'  => get_option('midh_president_subrole', 'Avocat au Barreau'),
-                    'photoUrl'          => get_option('midh_president_photo', 'https://cms.midh-ci.org/wp-content/uploads/2026/10/WhatsApp-Image-2026-10-14-at-15.21.15-2.webp'),
+                    'photoUrl'          => get_option('midh_president_photo', ''),
                     'imagePosition'     => get_option('midh_president_image_position', 'left'),
                     'signatureNote'     => get_option('midh_president_signature_note', "Mandat 2024 – Présent • Abidjan, Côte d'Ivoire"),
                 ),
@@ -839,6 +839,18 @@ class MIDH_Headless_Core {
         register_setting('midh_settings_group', 'midh_about_vision');
         register_setting('midh_settings_group', 'midh_about_values');
         register_setting('midh_settings_group', 'midh_about_team_photo');
+
+        // Réglages du Mot du Président (Conditionnel à la saisie)
+        register_setting('midh_settings_group', 'midh_president_title');
+        register_setting('midh_settings_group', 'midh_president_badge');
+        register_setting('midh_settings_group', 'midh_president_quote');
+        register_setting('midh_settings_group', 'midh_president_content');
+        register_setting('midh_settings_group', 'midh_president_name');
+        register_setting('midh_settings_group', 'midh_president_role');
+        register_setting('midh_settings_group', 'midh_president_subrole');
+        register_setting('midh_settings_group', 'midh_president_photo');
+        register_setting('midh_settings_group', 'midh_president_image_position');
+        register_setting('midh_settings_group', 'midh_president_signature_note');
     }
 
     public function render_admin_settings_page() {
@@ -990,6 +1002,68 @@ class MIDH_Headless_Core {
                     </tr>
                 </table>
 
+                <h2 style="margin-top: 35px; padding-bottom: 10px; border-bottom: 2px solid #005a36; color: #005a36;">
+                    ✍️ <?php _e('Le Mot du Président (Optionnel - Affiché sur le site uniquement si rempli)', 'midh-headless'); ?>
+                </h2>
+                <p class="description" style="margin-bottom: 20px;">
+                    <?php _e('Laissez ces champs vides si vous ne souhaitez pas encore afficher la section sur le site. Dès que vous remplirez le message ou la citation, le bloc apparaîtra automatiquement sur la page À propos entre la photo de groupe et Notre Histoire.', 'midh-headless'); ?>
+                </p>
+
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><?php _e('Titre de la section', 'midh-headless'); ?></th>
+                        <td><input type="text" name="midh_president_title" value="<?php echo esc_attr(get_option('midh_president_title', '')); ?>" placeholder="Ex: Le Mot du Président" class="large-text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php _e('Badge d\'accroche', 'midh-headless'); ?></th>
+                        <td><input type="text" name="midh_president_badge" value="<?php echo esc_attr(get_option('midh_president_badge', 'Message Institutionnel')); ?>" placeholder="Ex: Message Institutionnel" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php _e('Citation forte en exergue', 'midh-headless'); ?></th>
+                        <td><textarea name="midh_president_quote" rows="3" class="large-text" placeholder="Phrase d'accroche marquante du Président..."><?php echo esc_textarea(get_option('midh_president_quote', '')); ?></textarea></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php _e('Texte / Discours du Président', 'midh-headless'); ?></th>
+                        <td><textarea name="midh_president_content" rows="6" class="large-text" placeholder="Rédigez ici le mot ou discours officiel du Président..."><?php echo esc_textarea(get_option('midh_president_content', '')); ?></textarea></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php _e('Nom & Prénoms du Président', 'midh-headless'); ?></th>
+                        <td><input type="text" name="midh_president_name" value="<?php echo esc_attr(get_option('midh_president_name', 'Me COULIBALY Brahima')); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php _e('Titre & Rôle officiel', 'midh-headless'); ?></th>
+                        <td><input type="text" name="midh_president_role" value="<?php echo esc_attr(get_option('midh_president_role', "Président du Conseil d'Administration")); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php _e('Fonction juridique / Qualification', 'midh-headless'); ?></th>
+                        <td><input type="text" name="midh_president_subrole" value="<?php echo esc_attr(get_option('midh_president_subrole', 'Avocat au Barreau')); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php _e('Position du portrait photo', 'midh-headless'); ?></th>
+                        <td>
+                            <?php $pos = get_option('midh_president_image_position', 'left'); ?>
+                            <select name="midh_president_image_position">
+                                <option value="left" <?php selected($pos, 'left'); ?>><?php _e('Photo à Gauche, Texte à Droite', 'midh-headless'); ?></option>
+                                <option value="right" <?php selected($pos, 'right'); ?>><?php _e('Photo à Droite, Texte à Gauche', 'midh-headless'); ?></option>
+                            </select>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php _e('Photo officielle du Président', 'midh-headless'); ?></th>
+                        <td>
+                            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 8px;">
+                                <input type="text" id="midh_president_photo" name="midh_president_photo" value="<?php echo esc_attr(get_option('midh_president_photo', '')); ?>" class="large-text" placeholder="https://..." style="flex: 1;" />
+                                <button type="button" id="midh_upload_president_photo_btn" class="button button-secondary" style="white-space: nowrap;">📷 <?php _e('Choisir dans la médiathèque', 'midh-headless'); ?></button>
+                            </div>
+                            <p class="description"><?php _e('Sélectionnez la photo portrait du Président depuis la médiathèque WordPress.', 'midh-headless'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php _e('Mention de bas de signature', 'midh-headless'); ?></th>
+                        <td><input type="text" name="midh_president_signature_note" value="<?php echo esc_attr(get_option('midh_president_signature_note', "Mandat 2024 – Présent • Abidjan, Côte d'Ivoire")); ?>" class="large-text" /></td>
+                    </tr>
+                </table>
+
                 <?php submit_button(__('Enregistrer les réglages', 'midh-headless')); ?>
             </form>
 
@@ -1014,6 +1088,27 @@ class MIDH_Headless_Core {
                         $('#midh_about_team_photo').val(url);
                     });
                     teamPhotoUploader.open();
+                });
+
+                var presidentPhotoUploader;
+                $('#midh_upload_president_photo_btn').on('click', function(e) {
+                    e.preventDefault();
+                    if (presidentPhotoUploader) {
+                        presidentPhotoUploader.open();
+                        return;
+                    }
+                    presidentPhotoUploader = wp.media({
+                        title: 'Choisir la photo officielle du Président',
+                        button: { text: 'Utiliser cette photo' },
+                        multiple: false,
+                        library: { type: 'image' }
+                    });
+                    presidentPhotoUploader.on('select', function() {
+                        var attachment = presidentPhotoUploader.state().get('selection').first().toJSON();
+                        var url = attachment.sizes && attachment.sizes.large ? attachment.sizes.large.url : attachment.url;
+                        $('#midh_president_photo').val(url);
+                    });
+                    presidentPhotoUploader.open();
                 });
             });
             </script>

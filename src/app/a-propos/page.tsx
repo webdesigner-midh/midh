@@ -69,8 +69,10 @@ export default async function AProposPage() {
           </div>
         </div>
 
-        {/* Section Mot du Président (Pilotée depuis WordPress) */}
-        <PresidentWordSection presidentWord={institutional.presidentWord} />
+        {/* Section Mot du Président (Affichée uniquement si renseignée dans le tableau de bord WordPress) */}
+        {institutional.presidentWord && (institutional.presidentWord.content || institutional.presidentWord.quote) && (
+          <PresidentWordSection presidentWord={institutional.presidentWord} />
+        )}
 
         {/* Section Historique */}
         <section className="bg-surface-container-lowest p-6 sm:p-10 rounded-2xl sm:rounded-3xl border border-outline-variant/30 flex flex-col gap-6 shadow-sm">
