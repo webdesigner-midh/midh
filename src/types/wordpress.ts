@@ -134,6 +134,19 @@ export interface MIDHSection {
   contactNote?: string;
 }
 
+export interface MIDHPresidentWord {
+  title?: string;
+  badge?: string;
+  quote?: string;
+  content?: string;
+  presidentName?: string;
+  presidentRole?: string;
+  presidentSubRole?: string;
+  photoUrl?: string;
+  imagePosition?: 'left' | 'right';
+  signatureNote?: string;
+}
+
 export interface MIDHInstitutionalTexts {
   heroTag?: string;
   heroTitle?: string;
@@ -144,6 +157,7 @@ export interface MIDHInstitutionalTexts {
   vision?: string;
   values?: string;
   teamPhotoUrl?: string;
+  presidentWord?: MIDHPresidentWord;
 }
 
 export interface MIDHSiteOptions {

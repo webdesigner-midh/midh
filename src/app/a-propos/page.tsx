@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTeamMembers, getSiteOptions } from '@/services/wordpress';
 import Link from 'next/link';
 import TeamTabs from '@/components/about/TeamTabs';
+import PresidentWordSection from '@/components/about/PresidentWordSection';
 
 export const metadata: Metadata = {
   title: 'À propos du MIDH | Histoire, Missions et Gouvernance',
@@ -68,6 +69,9 @@ export default async function AProposPage() {
           </div>
         </div>
 
+        {/* Section Mot du Président (Pilotée depuis WordPress) */}
+        <PresidentWordSection presidentWord={institutional.presidentWord} />
+
         {/* Section Historique */}
         <section className="bg-surface-container-lowest p-6 sm:p-10 rounded-2xl sm:rounded-3xl border border-outline-variant/30 flex flex-col gap-6 shadow-sm">
           <div className="flex items-center gap-3">
@@ -84,16 +88,8 @@ export default async function AProposPage() {
           </div>
         </section>
 
-        {/* Section Missions, Vision & Valeurs */}
+        {/* Section Vision, Valeurs & Mission (Ordre validé : 1. Vision, 2. Valeurs, 3. Mission) */}
         <section id="missions" className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          <div className="bg-surface-container-lowest p-6 sm:p-8 rounded-2xl border border-outline-variant/30 flex flex-col gap-4 shadow-sm">
-            <span className="material-symbols-outlined text-primary text-[32px] sm:text-[36px]">flag</span>
-            <h3 className="font-title-lg text-base sm:text-lg text-[#0B3827] font-bold">Notre Mission</h3>
-            <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-              {mission}
-            </p>
-          </div>
-
           <div className="bg-surface-container-lowest p-6 sm:p-8 rounded-2xl border border-outline-variant/30 flex flex-col gap-4 shadow-sm">
             <span className="material-symbols-outlined text-primary text-[32px] sm:text-[36px]">visibility</span>
             <h3 className="font-title-lg text-base sm:text-lg text-[#0B3827] font-bold">Notre Vision</h3>
@@ -107,6 +103,14 @@ export default async function AProposPage() {
             <h3 className="font-title-lg text-base sm:text-lg text-[#0B3827] font-bold">Nos Valeurs</h3>
             <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant leading-relaxed">
               {values}
+            </p>
+          </div>
+
+          <div className="bg-surface-container-lowest p-6 sm:p-8 rounded-2xl border border-outline-variant/30 flex flex-col gap-4 shadow-sm">
+            <span className="material-symbols-outlined text-primary text-[32px] sm:text-[36px]">flag</span>
+            <h3 className="font-title-lg text-base sm:text-lg text-[#0B3827] font-bold">Notre Mission</h3>
+            <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+              {mission}
             </p>
           </div>
         </section>

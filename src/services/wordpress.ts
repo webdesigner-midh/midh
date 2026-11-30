@@ -2,6 +2,7 @@ import {
   OFFICIAL_DOMAINS,
   OFFICIAL_SECTIONS,
   OFFICIAL_SITE_OPTIONS,
+  FALLBACK_TEAM,
 } from '@/data/fallbackData';
 import {
   GalleryPhoto,
@@ -134,6 +135,10 @@ export async function getSiteOptions(): Promise<MIDHSiteOptions> {
       institutional: {
         ...OFFICIAL_SITE_OPTIONS.institutional,
         ...(wpOptions.institutional || {}),
+        presidentWord: {
+          ...OFFICIAL_SITE_OPTIONS.institutional?.presidentWord,
+          ...(wpOptions.institutional?.presidentWord || {}),
+        },
       },
     };
   }
@@ -474,7 +479,7 @@ export async function getTeamMembers(): Promise<MIDHTeamMember[]> {
   const wpTeam = await fetchWordPressAPI<WPRestRecord[]>('/wp-json/wp/v2/midh_team?_embed&per_page=50');
 
   if (wpTeam && Array.isArray(wpTeam)) {
-    return wpTeam.map((m) => {
+    const wpMapped = wpTeam.map((m) => {
       // Résolution intelligente de la photo : meta photo_url, image mise en avant, ou balise img insérée
       let photoUrl = m.meta?.photo_url || m._embedded?.['wp:featuredmedia']?.[0]?.source_url;
       if (!photoUrl && m.content?.rendered) {
@@ -523,9 +528,14 @@ export async function getTeamMembers(): Promise<MIDHTeamMember[]> {
       const orderB = b.order > 0 ? b.order : 999;
       return orderA - orderB;
     });
+
+    const nonTestMembers = wpMapped.filter((m) => !m.fullName.toLowerCase().includes('test responsable'));
+    if (nonTestMembers.length > 0) {
+      return nonTestMembers;
+    }
   }
 
-  return [];
+  return FALLBACK_TEAM;
 }
 
 /**
