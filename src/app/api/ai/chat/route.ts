@@ -180,7 +180,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Recherche de la clé API Gemini dans l'environnement
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_KEY;
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_KEY || '').trim();
 
     if (!apiKey) {
       // 1. Tenter d'interroger la passerelle WordPress MIDH AI qui contient la clé configurée
@@ -212,7 +212,7 @@ export async function POST(req: NextRequest) {
       const fallbackReply = generateFallbackResponse(userText);
       return NextResponse.json({
         reply: fallbackReply,
-        source: 'midh_knowledge_engine',
+        source: 'no_api_key_fallback',
       });
     }
 
@@ -237,27 +237,46 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Modèle officiel Google AI Studio (fallback automatique si version exp expirée)
     const modelName = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    const response = await fetch(geminiUrl, {
+    let response = await fetch(geminiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents,
         generationConfig: {
-          temperature: 0.3,
-          maxOutputTokens: 600,
+          temperature: 0.4,
+          maxOutputTokens: 800,
         },
       }),
     });
 
+    // Si le modèle flash échoue (ex: 404), tenter avec gemini-2.0-flash
+    if (!response.ok && modelName !== 'gemini-2.0-flash') {
+      const fallbackModelUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const retryRes = await fetch(fallbackModelUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents,
+          generationConfig: { temperature: 0.4, maxOutputTokens: 800 },
+        }),
+      });
+      if (retryRes.ok) {
+        response = retryRes;
+      }
+    }
+
     if (!response.ok) {
-      console.warn(`[MIDH AI] Gemini API a retourné le code ${response.status}. Bascule sur le moteur local.`);
+      const errText = await response.text();
+      console.warn(`[MIDH AI] Gemini API error (${response.status}):`, errText);
       const fallbackReply = generateFallbackResponse(userText);
       return NextResponse.json({
         reply: fallbackReply,
-        source: 'midh_fallback_engine',
+        source: `gemini_api_error_${response.status}`,
+        debug: errText.slice(0, 300),
       });
     }
 
