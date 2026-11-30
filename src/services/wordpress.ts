@@ -440,7 +440,7 @@ export async function getDocuments(): Promise<MIDHDocument[]> {
  * Récupère les membres de l'équipe et l'organigramme
  */
 export async function getTeamMembers(): Promise<MIDHTeamMember[]> {
-  // 1. Tenter d'abord l'endpoint dédié /wp-json/midh/v1/team avec métadonnées résolues
+  // 1. Tenter d'abord l'endpoint dédié /wp-json/midh/v1/team
   const customTeam = await fetchWordPressAPI<Array<{
     id: number;
     fullName: string;
@@ -455,86 +455,30 @@ export async function getTeamMembers(): Promise<MIDHTeamMember[]> {
     order: number;
   }>>('/wp-json/midh/v1/team');
 
-  if (customTeam && Array.isArray(customTeam)) {
-    return customTeam.map((m) => ({
-      id: m.id,
-      fullName: decodeHtml(m.fullName || 'Membre du MIDH'),
-      role: m.role || 'Membre de la Direction',
-      photoUrl: sanitizeUrl(m.photoUrl || ''),
-      biography: decodeHtml(m.biography || ''),
-      email: m.email || '',
-      linkedin: m.linkedin || '',
-      twitter: m.twitter || '',
-      order: m.order || 0,
-      mandateStatus: (m.mandateStatus === 'ancien' ? 'ancien' : 'actuel') as 'actuel' | 'ancien',
-      mandatePeriod: m.mandatePeriod || '',
-    })).sort((a, b) => {
-      const orderA = a.order > 0 ? a.order : 999;
-      const orderB = b.order > 0 ? b.order : 999;
-      return orderA - orderB;
-    });
-  }
-
-  // 2. Fallback sur l'API standard /wp-json/wp/v2/midh_team
-  const wpTeam = await fetchWordPressAPI<WPRestRecord[]>('/wp-json/wp/v2/midh_team?_embed&per_page=50');
-
-  if (wpTeam && Array.isArray(wpTeam)) {
-    const wpMapped = wpTeam.map((m) => {
-      // Résolution intelligente de la photo : meta photo_url, image mise en avant, ou balise img insérée
-      let photoUrl = m.meta?.photo_url || m._embedded?.['wp:featuredmedia']?.[0]?.source_url;
-      if (!photoUrl && m.content?.rendered) {
-        const match = m.content.rendered.match(/<img[^>]+src=["']([^"']+)["']/i);
-        if (match) {
-          photoUrl = match[1];
-        }
-      }
-
-      const rawTitle = m.title?.rendered || 'Membre du MIDH';
-      let role = m.meta?.role || '';
-      if (!role) {
-        if (/secr[eé]taire/i.test(rawTitle)) {
-          role = 'Secrétaire Général';
-        } else if (/pr[eé]sident/i.test(rawTitle)) {
-          role = "Président du Conseil d'Administration";
-        } else {
-          role = 'Membre de la Direction';
-        }
-      }
-
-      let biography = m.meta?.biography || '';
-      if (!biography && m.content?.rendered) {
-        biography = m.content.rendered.replace(/<[^>]+>/g, '').trim();
-      }
-
-      const rawMandateStatus = (m.meta?.mandate_status || '').toLowerCase().trim();
-      const mandateStatus: 'actuel' | 'ancien' = rawMandateStatus === 'ancien' || rawMandateStatus === 'former' ? 'ancien' : 'actuel';
-      const mandatePeriod = m.meta?.mandate_period || '';
-
-      return {
+  if (customTeam && Array.isArray(customTeam) && customTeam.length > 0) {
+    const validMembers = customTeam.filter((m) => m && m.fullName && !m.fullName.toLowerCase().includes('test responsable'));
+    if (validMembers.length > 0) {
+      return validMembers.map((m) => ({
         id: m.id,
-        fullName: rawTitle,
-        role,
-        photoUrl: sanitizeUrl(photoUrl || ''),
-        biography,
-        email: m.meta?.email || '',
-        linkedin: m.meta?.linkedin || '',
-        twitter: m.meta?.twitter || '',
-        order: m.menu_order || 0,
-        mandateStatus,
-        mandatePeriod,
-      };
-    }).sort((a, b) => {
-      const orderA = a.order > 0 ? a.order : 999;
-      const orderB = b.order > 0 ? b.order : 999;
-      return orderA - orderB;
-    });
-
-    const nonTestMembers = wpMapped.filter((m) => !m.fullName.toLowerCase().includes('test responsable'));
-    if (nonTestMembers.length > 0) {
-      return nonTestMembers;
+        fullName: decodeHtml(m.fullName || 'Membre du MIDH'),
+        role: m.role || 'Membre de la Direction',
+        photoUrl: sanitizeUrl(m.photoUrl || ''),
+        biography: decodeHtml(m.biography || ''),
+        email: m.email || '',
+        linkedin: m.linkedin || '',
+        twitter: m.twitter || '',
+        order: m.order || 0,
+        mandateStatus: (m.mandateStatus === 'ancien' ? 'ancien' : 'actuel') as 'actuel' | 'ancien',
+        mandatePeriod: m.mandatePeriod || '',
+      })).sort((a, b) => {
+        const orderA = a.order > 0 ? a.order : 999;
+        const orderB = b.order > 0 ? b.order : 999;
+        return orderA - orderB;
+      });
     }
   }
 
+  // 2. Si aucun membre dans WordPress ou endpoint vide, renvoyer les 12 membres officiels
   return FALLBACK_TEAM;
 }
 
