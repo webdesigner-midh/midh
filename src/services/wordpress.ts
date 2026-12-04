@@ -82,12 +82,13 @@ async function fetchWordPressAPI<T>(endpoint: string, options?: RequestInit): Pr
   // Nettoyage de l'URL de base pour supporter aussi bien https://cms.midh-ci.org que https://cms.midh-ci.org/wp-json
   const cleanBase = WORDPRESS_URL.replace(/\/+$/, '').replace(/\/wp-json\/?$/, '');
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  const separator = cleanEndpoint.includes('?') ? '&' : '?';
-  // Cache buster pour contourner le cache Nginx/Varnish agressif de l'hébergeur LWS
-  const url = `${cleanBase}${cleanEndpoint}${separator}_t=${Date.now()}`;
+  const url = `${cleanBase}${cleanEndpoint}`;
 
-  // Bypass complet du cache de fetch pour interroger en direct le CMS WordPress (l'ISR gère le cache au niveau page)
-  const cacheConfig = { cache: 'no-store' as const };
+  // Cache ISR court (60s) + tag 'wordpress' invalidé instantanément par le webhook /api/revalidate
+  const cacheConfig =
+    options?.cache === 'no-store'
+      ? { cache: 'no-store' as const }
+      : { next: { revalidate: 60, tags: ['wordpress'] } };
 
   try {
     const controller = new AbortController();
@@ -99,8 +100,6 @@ async function fetchWordPressAPI<T>(endpoint: string, options?: RequestInit): Pr
       ...cacheConfig,
       headers: {
         'Accept': 'application/json',
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache',
         ...(options?.headers || {}),
       },
     });

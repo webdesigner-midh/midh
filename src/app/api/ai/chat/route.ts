@@ -216,47 +216,63 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Préparation de l'historique pour Google Gemini
-    const contents = [
-      {
-        role: 'user',
-        parts: [{ text: `${MIDH_SYSTEM_KNOWLEDGE}\n\nContexte : l'utilisateur s'adresse à MIDH AI.` }],
-      },
-      {
-        role: 'model',
-        parts: [{ text: "Bonjour ! Je suis MIDH AI, l'assistant virtuel officiel du Mouvement Ivoirien des Droits Humains. Je suis à votre écoute pour vous orienter et répondre avec précision sur nos actions." }],
-      },
-    ];
+    // Préparation propre de l'historique pour Google Gemini (alternance stricte user/model, commence toujours par user)
+    const recent = messages
+      .slice(-8)
+      .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim().length > 0);
 
-    // Ajouter les derniers échanges (max 6 derniers tours pour économiser les tokens)
-    const recent = messages.slice(-6);
+    const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
     for (const msg of recent) {
+      const mappedRole: 'user' | 'model' = msg.role === 'assistant' ? 'model' : 'user';
+      // Gemini exige que le premier tour soit toujours "user"
+      if (contents.length === 0 && mappedRole === 'model') {
+        continue;
+      }
+      const prev = contents[contents.length - 1];
+      if (prev && prev.role === mappedRole) {
+        prev.parts[0].text += `\n\n${msg.content.trim()}`;
+      } else {
+        contents.push({
+          role: mappedRole,
+          parts: [{ text: msg.content.trim() }],
+        });
+      }
+    }
+
+    if (contents.length === 0) {
       contents.push({
-        role: msg.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: msg.content }],
+        role: 'user',
+        parts: [{ text: userText.trim() }],
       });
     }
 
-    // Liste des modèles compatibles dans l'ordre de priorité Google AI Studio
-    const candidateModels = [
-      process.env.GEMINI_MODEL,
-      'gemini-1.5-flash-latest',
-      'gemini-1.5-pro-latest',
-      'gemini-2.0-flash',
-      'gemini-pro',
-    ].filter(Boolean) as string[];
+    // Modèles officiels stables Google Gemini API (avec fallback automatique)
+    const candidateModels = Array.from(
+      new Set(
+        [
+          process.env.GEMINI_MODEL?.trim(),
+          'gemini-3.8-flash',
+          'gemini-3.5-flash-lite',
+          'gemini-3.6-flash',
+          'gemini-2.5-flash',
+        ].filter((m): m is string => Boolean(m))
+      )
+    );
 
     let lastErrorStatus = 500;
-    let lastErrorText = '';
     let successData: { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> } | null = null;
+    let usedModel = '';
 
     for (const model of candidateModels) {
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       try {
         const response = await fetch(geminiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: MIDH_SYSTEM_KNOWLEDGE }],
+            },
             contents,
             generationConfig: {
               temperature: 0.4,
@@ -267,14 +283,15 @@ export async function POST(req: NextRequest) {
 
         if (response.ok) {
           successData = await response.json();
+          usedModel = model;
           break;
         } else {
           lastErrorStatus = response.status;
-          lastErrorText = await response.text();
-          console.warn(`[MIDH AI] Échec avec le modèle ${model} (${response.status}) :`, lastErrorText);
+          const errBody = await response.text();
+          console.warn(`[MIDH AI] Échec avec le modèle ${model} (${response.status}) :`, errBody.slice(0, 300));
         }
       } catch (e) {
-        lastErrorText = (e as Error).message;
+        console.warn(`[MIDH AI] Erreur réseau sur ${model}:`, (e as Error).message);
       }
     }
 
@@ -283,11 +300,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         reply: fallbackReply,
         source: `gemini_api_error_${lastErrorStatus}`,
-        debug: lastErrorText.slice(0, 300),
       });
     }
 
-    const candidateText = successData?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const candidateText = successData?.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || '')
+      .join('')
+      .trim();
 
     if (!candidateText) {
       const fallbackReply = generateFallbackResponse(userText);
@@ -300,6 +319,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       reply: candidateText,
       source: 'gemini_ai',
+      model: usedModel,
     });
   } catch (error) {
     console.error('[MIDH AI Error]', error);

@@ -3,7 +3,7 @@
  * Plugin Name: MIDH AI
  * Plugin URI: https://midh-ci.org
  * Description: Assistant d'intelligence artificielle officiel du Mouvement Ivoirien des Droits Humains (MIDH). Assistant éditorial pour la rédaction d'articles et projets dans Gutenberg (Google Gemini), et moteur de connaissances pour le chatbot citoyen.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -66,7 +66,7 @@ class MIDH_AI_Plugin {
         register_setting('midh_ai_settings_group', self::OPTION_MODEL, array(
             'type' => 'string',
             'sanitize_callback' => 'sanitize_text_field',
-            'default' => 'gemini-1.5-flash-latest',
+            'default' => 'gemini-3.8-flash',
         ));
 
         register_setting('midh_ai_settings_group', self::OPTION_PROMPT, array(
@@ -114,12 +114,104 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
                 return new WP_REST_Response(array(
                     'active'  => true,
                     'has_key' => $has_key,
-                    'model'   => get_option(self::OPTION_MODEL, 'gemini-1.5-flash'),
-                    'version' => '1.0.0',
+                    'model'   => $this->resolve_active_model(),
+                    'version' => '1.2.0',
                 ), 200);
             },
             'permission_callback' => '__return_true',
         ));
+    }
+
+    /**
+     * Résout un modèle Gemini actif (migre automatiquement les anciens modèles retirés)
+     */
+    private function resolve_active_model() {
+        $saved = trim((string) get_option(self::OPTION_MODEL, 'gemini-3.8-flash'));
+        $deprecated = array(
+            '',
+            'gemini-1.5-flash',
+            'gemini-1.5-flash-latest',
+            'gemini-1.5-pro',
+            'gemini-1.5-pro-latest',
+            'gemini-2.0-flash',
+            'gemini-2.0-flash-exp',
+            'gemini-pro',
+        );
+        if (in_array($saved, $deprecated, true)) {
+            return 'gemini-3.8-flash';
+        }
+        return $saved;
+    }
+
+    /**
+     * Appelle Google Gemini API avec fallback automatique sur les modèles stables
+     */
+    private function call_gemini_with_fallback($api_key, $system_prompt, $contents, $max_tokens = 1024, $timeout = 30) {
+        $primary = $this->resolve_active_model();
+        $candidates = array_values(array_unique(array(
+            $primary,
+            'gemini-3.8-flash',
+            'gemini-3.5-flash-lite',
+            'gemini-3.6-flash',
+            'gemini-2.5-flash',
+        )));
+
+        $last_status = 500;
+        $last_error  = 'Réponse inattendue de Gemini API.';
+
+        foreach ($candidates as $model) {
+            $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode(trim($api_key));
+
+            $body = array(
+                'systemInstruction' => array(
+                    'parts' => array(
+                        array('text' => $system_prompt)
+                    )
+                ),
+                'contents' => $contents,
+                'generationConfig' => array(
+                    'temperature'     => 0.4,
+                    'maxOutputTokens' => $max_tokens,
+                )
+            );
+
+            $response = wp_remote_post($url, array(
+                'headers' => array('Content-Type' => 'application/json'),
+                'body'    => wp_json_encode($body),
+                'timeout' => $timeout,
+            ));
+
+            if (is_wp_error($response)) {
+                $last_status = 500;
+                $last_error  = $response->get_error_message();
+                continue;
+            }
+
+            $status_code = (int) wp_remote_retrieve_response_code($response);
+            $res_body    = json_decode(wp_remote_retrieve_body($response), true);
+
+            if ($status_code === 200 && isset($res_body['candidates'][0]['content']['parts'])) {
+                $parts_text = '';
+                foreach ($res_body['candidates'][0]['content']['parts'] as $part) {
+                    if (isset($part['text'])) {
+                        $parts_text .= $part['text'];
+                    }
+                }
+                $parts_text = trim($parts_text);
+                if (!empty($parts_text)) {
+                    return array(
+                        'success' => true,
+                        'text'    => $parts_text,
+                        'model'   => $model,
+                    );
+                }
+            }
+
+            $last_status = $status_code > 0 ? $status_code : 500;
+            $last_error  = isset($res_body['error']['message']) ? $res_body['error']['message'] : 'Erreur HTTP ' . $last_status . ' sur le modèle ' . $model;
+        }
+
+        return new WP_Error('gemini_api_error', $last_error, array('status' => $last_status));
     }
 
     /**
@@ -135,16 +227,15 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
             return new WP_Error('missing_input', 'Veuillez fournir des notes, un sujet ou un texte à analyser.', array('status' => 400));
         }
 
-        $api_key = get_option(self::OPTION_API_KEY);
+        $api_key = trim((string) get_option(self::OPTION_API_KEY));
         if (defined('GEMINI_API_KEY') && !empty(GEMINI_API_KEY)) {
-            $api_key = GEMINI_API_KEY;
+            $api_key = trim((string) GEMINI_API_KEY);
         }
 
         if (empty($api_key)) {
             return new WP_Error('missing_key', 'Clé API Gemini non configurée. Rendez-vous dans le menu MIDH AI pour renseigner votre clé Google AI Studio.', array('status' => 500));
         }
 
-        $model = get_option(self::OPTION_MODEL, 'gemini-1.5-flash');
         $system_prompt = get_option(self::OPTION_PROMPT, $this->get_default_system_prompt());
 
         // Construction du prompt spécifique selon l'action
@@ -167,47 +258,23 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
                 break;
         }
 
-        // Appel direct à l'API Google Gemini
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($api_key);
-
-        $body = array(
-            'contents' => array(
-                array(
-                    'parts' => array(
-                        array('text' => $system_prompt . "\n\n" . $user_prompt)
-                    )
-                )
-            ),
-            'generationConfig' => array(
-                'temperature' => 0.4,
-                'maxOutputTokens' => 2048,
+        $contents = array(
+            array(
+                'role'  => 'user',
+                'parts' => array(array('text' => $user_prompt))
             )
         );
 
-        $response = wp_remote_post($url, array(
-            'headers' => array('Content-Type' => 'application/json'),
-            'body'    => json_encode($body),
-            'timeout' => 35,
-        ));
-
-        if (is_wp_error($response)) {
-            return new WP_Error('gemini_error', 'Erreur de connexion à Google Gemini : ' . $response->get_error_message(), array('status' => 500));
+        $result = $this->call_gemini_with_fallback($api_key, $system_prompt, $contents, 2048, 35);
+        if (is_wp_error($result)) {
+            return $result;
         }
-
-        $status_code = wp_remote_retrieve_response_code($response);
-        $res_body = json_decode(wp_remote_retrieve_body($response), true);
-
-        if ($status_code !== 200 || !isset($res_body['candidates'][0]['content']['parts'][0]['text'])) {
-            $msg = isset($res_body['error']['message']) ? $res_body['error']['message'] : 'Réponse inattendue de Gemini API.';
-            return new WP_Error('gemini_api_error', $msg, array('status' => $status_code));
-        }
-
-        $generated_text = $res_body['candidates'][0]['content']['parts'][0]['text'];
 
         return new WP_REST_Response(array(
             'success' => true,
             'action'  => $action,
-            'result'  => $generated_text,
+            'model'   => $result['model'],
+            'result'  => $result['text'],
         ), 200);
     }
 
@@ -223,21 +290,19 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
             return new WP_Error('empty_message', 'Message vide.', array('status' => 400));
         }
 
-        $api_key = get_option(self::OPTION_API_KEY);
+        $api_key = trim((string) get_option(self::OPTION_API_KEY));
         if (defined('GEMINI_API_KEY') && !empty(GEMINI_API_KEY)) {
-            $api_key = GEMINI_API_KEY;
+            $api_key = trim((string) GEMINI_API_KEY);
         }
 
         if (empty($api_key)) {
             return new WP_Error('missing_key', 'Clé API Gemini non configurée dans WordPress.', array('status' => 500));
         }
 
-        $model = get_option(self::OPTION_MODEL, 'gemini-1.5-flash');
-
         $system_knowledge = "Tu es MIDH AI, l'assistant virtuel officiel du Mouvement Ivoirien des Droits Humains (MIDH).
 Informations certifiées :
 - Nature : ONG laïque, indépendante et apolitique fondée le 8 octobre 2000 en Côte d'Ivoire.
-- Gouvernance : Me COULIBALY Brahima (Président du Conseil d'Administration, Avocat au Barreau), DAHOU Amadou (Secrétaire Général), OUATTARA Dousso (Trésorier Général).
+- Gouvernance : Me COULIBALY Brahima (Président du Conseil d'Administration, Avocat au Barreau), DAHOU Amadou (Secrétaire Général), OUATTARA Dousso (Trésorier Général), BAKAYOKO Falikou (Trésorier Général Adjoint).
 - Siège : Abidjan, Cocody Angré, Carrefour les Oscars.
 - Téléphone & Urgence : +225 01 01 49 87 39. Email : info@midh-ci.org.
 - 14 domaines d'action : Élections, Bonne gouvernance, Éducation, Santé, Lutte contre la corruption, Violences basées sur le genre (VBG), Environnement, Sécurité des défenseur·es, Jeunesse, Autonomisation des femmes, Protection de l'enfance, Formation professionnelle, État de droit, Cohésion sociale.
@@ -245,65 +310,49 @@ Informations certifiées :
 - Dons : /don (Wave, Orange Money, MTN, Moov, Carte bancaire). Bénévolat : /benevolat.
 Directives : Réponds toujours de manière courtoise, concise, chaleureuse et rigoureuse en français. Reste strictement dans le cadre des missions du MIDH et des droits humains.";
 
-        $contents = array(
-            array(
-                'role' => 'user',
-                'parts' => array(array('text' => $system_knowledge . "\n\nContexte : l'utilisateur s'adresse à MIDH AI."))
-            ),
-            array(
-                'role' => 'model',
-                'parts' => array(array('text' => "Bonjour ! Je suis MIDH AI, l'assistant virtuel officiel du MIDH. En quoi puis-je vous aider ?"))
-            )
-        );
-
-        // Ajout des derniers échanges de l'historique
+        $contents = array();
         $recent = array_slice($history, -6);
         foreach ($recent as $item) {
-            if (isset($item['content']) && !empty($item['content'])) {
+            if (isset($item['content']) && trim((string) $item['content']) !== '') {
                 $role = (isset($item['role']) && $item['role'] === 'assistant') ? 'model' : 'user';
+                if (empty($contents) && $role === 'model') {
+                    continue;
+                }
+                $text = sanitize_textarea_field($item['content']);
+                $last_idx = count($contents) - 1;
+                if ($last_idx >= 0 && $contents[$last_idx]['role'] === $role) {
+                    $contents[$last_idx]['parts'][0]['text'] .= "\n\n" . $text;
+                } else {
+                    $contents[] = array(
+                        'role'  => $role,
+                        'parts' => array(array('text' => $text))
+                    );
+                }
+            }
+        }
+
+        // Ajout du message actuel si différent du dernier tour user
+        $last_idx = count($contents) - 1;
+        if ($last_idx < 0 || $contents[$last_idx]['role'] !== 'user' || $contents[$last_idx]['parts'][0]['text'] !== $user_message) {
+            if ($last_idx >= 0 && $contents[$last_idx]['role'] === 'user') {
+                $contents[$last_idx]['parts'][0]['text'] .= "\n\n" . $user_message;
+            } else {
                 $contents[] = array(
-                    'role' => $role,
-                    'parts' => array(array('text' => sanitize_text_field($item['content'])))
+                    'role'  => 'user',
+                    'parts' => array(array('text' => $user_message))
                 );
             }
         }
 
-        // Ajout du message actuel
-        $contents[] = array(
-            'role' => 'user',
-            'parts' => array(array('text' => $user_message))
-        );
-
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($api_key);
-
-        $response = wp_remote_post($url, array(
-            'headers' => array('Content-Type' => 'application/json'),
-            'body'    => json_encode(array(
-                'contents' => $contents,
-                'generationConfig' => array(
-                    'temperature' => 0.4,
-                    'maxOutputTokens' => 600,
-                )
-            )),
-            'timeout' => 25,
-        ));
-
-        if (is_wp_error($response)) {
-            return new WP_Error('gemini_error', $response->get_error_message(), array('status' => 500));
+        $result = $this->call_gemini_with_fallback($api_key, $system_knowledge, $contents, 800, 25);
+        if (is_wp_error($result)) {
+            return $result;
         }
-
-        $status_code = wp_remote_retrieve_response_code($response);
-        $res_body = json_decode(wp_remote_retrieve_body($response), true);
-
-        if ($status_code !== 200 || !isset($res_body['candidates'][0]['content']['parts'][0]['text'])) {
-            return new WP_Error('gemini_api_error', 'Erreur de génération Gemini.', array('status' => 500));
-        }
-
-        $reply = $res_body['candidates'][0]['content']['parts'][0]['text'];
 
         return new WP_REST_Response(array(
             'success' => true,
-            'reply'   => $reply,
+            'reply'   => $result['text'],
+            'model'   => $result['model'],
             'source'  => 'gemini_via_wordpress',
         ), 200);
     }
@@ -460,7 +509,7 @@ Directives : Réponds toujours de manière courtoise, concise, chaleureuse et ri
 
         $current_key = get_option(self::OPTION_API_KEY, '');
         $is_defined_in_config = defined('GEMINI_API_KEY') && !empty(GEMINI_API_KEY);
-        $current_model = get_option(self::OPTION_MODEL, 'gemini-1.5-flash');
+        $current_model = $this->resolve_active_model();
         $current_prompt = get_option(self::OPTION_PROMPT, $this->get_default_system_prompt());
         ?>
         <div class="wrap" style="max-width: 900px;">
@@ -521,12 +570,12 @@ Directives : Réponds toujours de manière courtoise, concise, chaleureuse et ri
                             </th>
                             <td>
                                 <select id="<?php echo esc_attr(self::OPTION_MODEL); ?>" name="<?php echo esc_attr(self::OPTION_MODEL); ?>">
-                                    <option value="gemini-1.5-flash-latest" <?php selected($current_model, 'gemini-1.5-flash-latest'); ?>>Gemini 1.5 Flash (Recommandé : ultra-rapide)</option>
-                                    <option value="gemini-1.5-pro-latest" <?php selected($current_model, 'gemini-1.5-pro-latest'); ?>>Gemini 1.5 Pro (Raisonnement juridique approfondi)</option>
-                                    <option value="gemini-2.0-flash" <?php selected($current_model, 'gemini-2.0-flash'); ?>>Gemini 2.0 Flash (Nouvelle génération)</option>
-                                    <option value="gemini-pro" <?php selected($current_model, 'gemini-pro'); ?>>Gemini Pro (Legacy)</option>
+                                    <option value="gemini-3.8-flash" <?php selected($current_model, 'gemini-3.8-flash'); ?>>Gemini 3.8 Flash (Recommandé : rapide &amp; stable)</option>
+                                    <option value="gemini-3.6-flash" <?php selected($current_model, 'gemini-3.6-flash'); ?>>Gemini 3.6 Flash (Rédaction avancée)</option>
+                                    <option value="gemini-3.5-flash-lite" <?php selected($current_model, 'gemini-3.5-flash-lite'); ?>>Gemini 3.5 Flash-Lite (Ultra-rapide &amp; économique)</option>
+                                    <option value="gemini-2.5-flash" <?php selected($current_model, 'gemini-2.5-flash'); ?>>Gemini 2.5 Flash (Compatibilité)</option>
                                 </select>
-                                <p class="description">Sélectionnez le modèle Google Gemini à interroger.</p>
+                                <p class="description">Le modèle <code>gemini-3.8-flash</code> est recommandé pour l'édition juridique et institutionnelle en français (bascule automatique en secours si besoin).</p>
                             </td>
                         </tr>
 
