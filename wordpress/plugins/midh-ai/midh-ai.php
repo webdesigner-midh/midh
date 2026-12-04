@@ -3,7 +3,7 @@
  * Plugin Name: MIDH AI
  * Plugin URI: https://midh-ci.org
  * Description: Assistant d'intelligence artificielle officiel du Mouvement Ivoirien des Droits Humains (MIDH). Assistant éditorial pour la rédaction d'articles et projets dans Gutenberg (Google Gemini), et moteur de connaissances pour le chatbot citoyen.
- * Version: 1.2.0
+ * Version: 1.2.1
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -66,7 +66,7 @@ class MIDH_AI_Plugin {
         register_setting('midh_ai_settings_group', self::OPTION_MODEL, array(
             'type' => 'string',
             'sanitize_callback' => 'sanitize_text_field',
-            'default' => 'gemini-3.8-flash',
+            'default' => 'gemini-3.5-flash-lite',
         ));
 
         register_setting('midh_ai_settings_group', self::OPTION_PROMPT, array(
@@ -115,7 +115,7 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
                     'active'  => true,
                     'has_key' => $has_key,
                     'model'   => $this->resolve_active_model(),
-                    'version' => '1.2.0',
+                    'version' => '1.2.1',
                 ), 200);
             },
             'permission_callback' => '__return_true',
@@ -126,7 +126,7 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
      * Résout un modèle Gemini actif (migre automatiquement les anciens modèles retirés)
      */
     private function resolve_active_model() {
-        $saved = trim((string) get_option(self::OPTION_MODEL, 'gemini-3.8-flash'));
+        $saved = trim((string) get_option(self::OPTION_MODEL, 'gemini-3.5-flash-lite'));
         $deprecated = array(
             '',
             'gemini-1.5-flash',
@@ -138,7 +138,7 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
             'gemini-pro',
         );
         if (in_array($saved, $deprecated, true)) {
-            return 'gemini-3.8-flash';
+            return 'gemini-3.5-flash-lite';
         }
         return $saved;
     }
@@ -150,10 +150,10 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
         $primary = $this->resolve_active_model();
         $candidates = array_values(array_unique(array(
             $primary,
-            'gemini-3.8-flash',
             'gemini-3.5-flash-lite',
-            'gemini-3.6-flash',
             'gemini-2.5-flash',
+            'gemini-3.8-flash',
+            'gemini-3.6-flash',
         )));
 
         $last_status = 500;
@@ -570,12 +570,12 @@ Directives : Réponds toujours de manière courtoise, concise, chaleureuse et ri
                             </th>
                             <td>
                                 <select id="<?php echo esc_attr(self::OPTION_MODEL); ?>" name="<?php echo esc_attr(self::OPTION_MODEL); ?>">
-                                    <option value="gemini-3.8-flash" <?php selected($current_model, 'gemini-3.8-flash'); ?>>Gemini 3.8 Flash (Recommandé : rapide &amp; stable)</option>
+                                    <option value="gemini-3.5-flash-lite" <?php selected($current_model, 'gemini-3.5-flash-lite'); ?>>Gemini 3.5 Flash-Lite (Recommandé : ultra-rapide &amp; actif)</option>
+                                    <option value="gemini-3.8-flash" <?php selected($current_model, 'gemini-3.8-flash'); ?>>Gemini 3.8 Flash (Raisonnement approfondi)</option>
                                     <option value="gemini-3.6-flash" <?php selected($current_model, 'gemini-3.6-flash'); ?>>Gemini 3.6 Flash (Rédaction avancée)</option>
-                                    <option value="gemini-3.5-flash-lite" <?php selected($current_model, 'gemini-3.5-flash-lite'); ?>>Gemini 3.5 Flash-Lite (Ultra-rapide &amp; économique)</option>
                                     <option value="gemini-2.5-flash" <?php selected($current_model, 'gemini-2.5-flash'); ?>>Gemini 2.5 Flash (Compatibilité)</option>
                                 </select>
-                                <p class="description">Le modèle <code>gemini-3.8-flash</code> est recommandé pour l'édition juridique et institutionnelle en français (bascule automatique en secours si besoin).</p>
+                                <p class="description">Le modèle <code>gemini-3.5-flash-lite</code> est recommandé pour des réponses quasi instantanées (bascule automatique en secours si besoin).</p>
                             </td>
                         </tr>
 
