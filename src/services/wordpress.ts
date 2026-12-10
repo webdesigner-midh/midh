@@ -32,6 +32,10 @@ interface WPRestRecord {
   content?: { rendered?: string };
   meta?: Record<string, string | undefined>;
   views?: number | string;
+  featured_image_url?: string;
+  yoast_head_json?: {
+    og_image?: Array<{ url?: string }>;
+  };
   _embedded?: {
     author?: Array<{ name?: string }>;
     'wp:featuredmedia'?: Array<{ source_url?: string }>;
@@ -53,15 +57,36 @@ const WORDPRESS_URL = getWordPressBaseUrl();
 function decodeHtml(html?: string): string {
   if (!html) return '';
   return html
-    .replace(/&rsquo;/g, "’")
-    .replace(/&#8217;/g, "’")
-    .replace(/&lsquo;/g, "‘")
-    .replace(/&ldquo;/g, "“")
-    .replace(/&rdquo;/g, "”")
-    .replace(/&amp;/g, '&')
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const code = parseInt(dec, 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&rsquo;/g, '’')
+    .replace(/&lsquo;/g, '‘')
+    .replace(/&ldquo;/g, '“')
+    .replace(/&rdquo;/g, '”')
+    .replace(/&laquo;/g, '«')
+    .replace(/&raquo;/g, '»')
+    .replace(/&ndash;/g, '–')
+    .replace(/&mdash;/g, '—')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&hellip;/g, '…')
     .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&hellip;/g, '…');
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function stripHtmlAndDecode(html?: string): string {
+  if (!html) return '';
+  return decodeHtml(html.replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function sanitizeUrl(url?: string): string {
@@ -69,6 +94,26 @@ function sanitizeUrl(url?: string): string {
   return url
     .replace(/http:\/\/midh-cms\.local/g, 'https://cms.midh-ci.org')
     .replace(/\\+$/, '');
+}
+
+/**
+ * Résout de manière fiable l'image mise en avant d'un contenu WordPress,
+ * même lorsque l'endpoint /wp/v2/media renvoie 401 sur une pièce jointe CPT.
+ */
+function resolveFeaturedImage(record: WPRestRecord, fallbackMetaUrl?: string): string {
+  const fromPluginField = record.featured_image_url;
+  const fromEmbedded = record._embedded?.['wp:featuredmedia']?.[0]?.source_url;
+  const fromYoast = record.yoast_head_json?.og_image?.[0]?.url;
+
+  let fromContent = '';
+  if (!fromPluginField && !fromEmbedded && !fallbackMetaUrl && !fromYoast && record.content?.rendered) {
+    const match = record.content.rendered.match(/<img[^>]+src=["']([^"']+)["']/i);
+    if (match?.[1]) {
+      fromContent = match[1];
+    }
+  }
+
+  return sanitizeUrl(fromPluginField || fromEmbedded || fallbackMetaUrl || fromYoast || fromContent || '');
 }
 
 /**
@@ -163,11 +208,12 @@ export async function getProjects(): Promise<MIDHProject[]> {
   
   if (wpProjects && Array.isArray(wpProjects)) {
     return wpProjects.map((item) => {
-      const rawExcerpt = item.excerpt?.rendered || '';
       const rawContent = item.content?.rendered || '';
+      const decodedExcerpt = stripHtmlAndDecode(item.excerpt?.rendered);
+      const decodedContentText = stripHtmlAndDecode(rawContent);
       const cleanExcerpt =
-        rawExcerpt.replace(/<[^>]+>/g, '').trim() ||
-        (rawContent.replace(/<[^>]+>/g, '').trim().slice(0, 200) + (rawContent.length > 200 ? '...' : '')) ||
+        decodedExcerpt ||
+        (decodedContentText.slice(0, 200) + (decodedContentText.length > 200 ? '…' : '')) ||
         '';
 
       return {
@@ -176,12 +222,12 @@ export async function getProjects(): Promise<MIDHProject[]> {
         slug: item.slug,
         excerpt: cleanExcerpt,
         content: rawContent,
-        coverImage: sanitizeUrl(item._embedded?.['wp:featuredmedia']?.[0]?.source_url || item.meta?.cover_image),
+        coverImage: resolveFeaturedImage(item, item.meta?.cover_image),
         status: (item.meta?.status as MIDHProject['status']) || 'actif',
-        statusLabel: item.meta?.status_label || 'Projet actif',
+        statusLabel: decodeHtml(item.meta?.status_label || 'Projet actif'),
         domain: item.meta?.domain || 'bonne-gouvernance',
-        period: item.meta?.period || '',
-        location: item.meta?.location || '',
+        period: decodeHtml(item.meta?.period || ''),
+        location: decodeHtml(item.meta?.location || ''),
         order: item.menu_order || 0,
       };
     });
@@ -206,11 +252,12 @@ export async function getProjectBySlug(slug: string): Promise<MIDHProject | null
   );
   if (wpProjects && Array.isArray(wpProjects) && wpProjects.length > 0) {
     const item = wpProjects[0];
-    const rawExcerpt = item.excerpt?.rendered || '';
     const rawContent = item.content?.rendered || '';
+    const decodedExcerpt = stripHtmlAndDecode(item.excerpt?.rendered);
+    const decodedContentText = stripHtmlAndDecode(rawContent);
     const cleanExcerpt =
-      rawExcerpt.replace(/<[^>]+>/g, '').trim() ||
-      (rawContent.replace(/<[^>]+>/g, '').trim().slice(0, 200) + (rawContent.length > 200 ? '...' : '')) ||
+      decodedExcerpt ||
+      (decodedContentText.slice(0, 200) + (decodedContentText.length > 200 ? '…' : '')) ||
       '';
 
     return {
@@ -219,12 +266,12 @@ export async function getProjectBySlug(slug: string): Promise<MIDHProject | null
       slug: item.slug,
       excerpt: cleanExcerpt,
       content: rawContent,
-      coverImage: sanitizeUrl(item._embedded?.['wp:featuredmedia']?.[0]?.source_url || item.meta?.cover_image),
+      coverImage: resolveFeaturedImage(item, item.meta?.cover_image),
       status: (item.meta?.status as MIDHProject['status']) || 'actif',
-      statusLabel: item.meta?.status_label || 'Projet actif',
+      statusLabel: decodeHtml(item.meta?.status_label || 'Projet actif'),
       domain: item.meta?.domain || 'bonne-gouvernance',
-      period: item.meta?.period || '',
-      location: item.meta?.location || '',
+      period: decodeHtml(item.meta?.period || ''),
+      location: decodeHtml(item.meta?.location || ''),
       order: item.menu_order || 0,
     };
   }
@@ -270,14 +317,14 @@ export async function getArticles(category?: PublicationCategory): Promise<MIDHA
         id: post.id,
         title: decodeHtml(post.title?.rendered || 'Sans titre'),
         slug: post.slug,
-        excerpt: post.excerpt?.rendered?.replace(/<[^>]+>/g, '') || '',
+        excerpt: stripHtmlAndDecode(post.excerpt?.rendered),
         content: post.content?.rendered || '',
-        featuredImage: sanitizeUrl(post._embedded?.['wp:featuredmedia']?.[0]?.source_url),
+        featuredImage: resolveFeaturedImage(post),
         date: postDate,
         formattedDate,
-        author: post._embedded?.author?.[0]?.name || 'MIDH',
+        author: decodeHtml(post._embedded?.author?.[0]?.name || 'MIDH'),
         category: (catSlug as PublicationCategory) || 'actualites',
-        categoryLabel: catName,
+        categoryLabel: decodeHtml(catName),
         isFeatured: post.sticky || false,
         views: postViews,
       };
@@ -318,18 +365,18 @@ export async function getArticleBySlug(slug: string): Promise<MIDHArticle | null
       id: post.id,
       title: decodeHtml(post.title?.rendered || 'Sans titre'),
       slug: post.slug,
-      excerpt: post.excerpt?.rendered?.replace(/<[^>]+>/g, '') || '',
+      excerpt: stripHtmlAndDecode(post.excerpt?.rendered),
       content: post.content?.rendered || '',
-      featuredImage: sanitizeUrl(post._embedded?.['wp:featuredmedia']?.[0]?.source_url),
+      featuredImage: resolveFeaturedImage(post),
       date: postDate,
       formattedDate: new Date(postDate).toLocaleDateString('fr-FR', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
       }),
-      author: post._embedded?.author?.[0]?.name || 'MIDH',
+      author: decodeHtml(post._embedded?.author?.[0]?.name || 'MIDH'),
       category: (catSlug as PublicationCategory) || 'actualites',
-      categoryLabel: catName,
+      categoryLabel: decodeHtml(catName),
       isFeatured: post.sticky || false,
       views: postViews,
     };
@@ -411,6 +458,7 @@ export async function getDocuments(): Promise<MIDHDocument[]> {
     return customDocs.map((doc) => ({
       ...doc,
       title: decodeHtml(doc.title),
+      excerpt: decodeHtml(doc.excerpt),
       fileUrl: sanitizeUrl(doc.fileUrl),
     }));
   }
@@ -422,12 +470,12 @@ export async function getDocuments(): Promise<MIDHDocument[]> {
       id: doc.id,
       title: decodeHtml(doc.title?.rendered || 'Document'),
       slug: doc.slug,
-      excerpt: doc.excerpt?.rendered?.replace(/<[^>]+>/g, '') || '',
+      excerpt: stripHtmlAndDecode(doc.excerpt?.rendered),
       fileUrl: sanitizeUrl(doc.meta?.file_url || '#'),
       fileSize: doc.meta?.file_size || 'PDF',
       fileFormat: doc.meta?.file_format || 'PDF',
       category: (doc.meta?.category as MIDHDocument['category']) || 'rapport_annuel',
-      categoryLabel: doc.meta?.category_label || 'Rapport annuel',
+      categoryLabel: decodeHtml(doc.meta?.category_label || 'Rapport annuel'),
       publicationDate: doc.meta?.publication_date || '',
     }));
   }
@@ -489,21 +537,19 @@ export async function getPartners(): Promise<MIDHPartner[]> {
 
   if (wpPartners && Array.isArray(wpPartners)) {
     return wpPartners.map((p) => {
-      const featuredMedia = p._embedded?.['wp:featuredmedia']?.[0]?.source_url;
-      const cleanExcerpt = p.excerpt?.rendered
-        ? p.excerpt.rendered.replace(/<[^>]+>/g, '').trim()
-        : p.meta?.description || '';
+      const resolvedImg = resolveFeaturedImage(p, p.meta?.featured_image || p.meta?.logo_url);
+      const cleanExcerpt = stripHtmlAndDecode(p.excerpt?.rendered) || decodeHtml(p.meta?.description || '');
 
       return {
         id: p.id,
         name: decodeHtml(p.title?.rendered || 'Partenaire'),
         slug: p.slug || `partenaire-${p.id}`,
-        logoUrl: sanitizeUrl(featuredMedia || p.meta?.logo_url || ''),
-        featuredImage: sanitizeUrl(featuredMedia || p.meta?.featured_image || p.meta?.logo_url || ''),
+        logoUrl: sanitizeUrl(p.meta?.logo_url || resolvedImg),
+        featuredImage: resolvedImg,
         type: (p.meta?.type as MIDHPartner['type']) || 'technique',
-        typeLabel: p.meta?.type_label || (p.meta?.type === 'bailleur' ? 'Bailleur Institutionnel' : p.meta?.type === 'societe_civile' ? 'Société Civile' : 'Partenaire Technique'),
+        typeLabel: decodeHtml(p.meta?.type_label || (p.meta?.type === 'bailleur' ? 'Bailleur Institutionnel' : p.meta?.type === 'societe_civile' ? 'Société Civile' : 'Partenaire Technique')),
         websiteUrl: p.meta?.website_url,
-        description: cleanExcerpt || p.meta?.description,
+        description: cleanExcerpt || decodeHtml(p.meta?.description),
         excerpt: cleanExcerpt,
         content: p.content?.rendered || '',
         order: p.menu_order || 0,
@@ -530,21 +576,19 @@ export async function getPartnerBySlug(slug: string): Promise<MIDHPartner | null
 
   if (wpPartners && Array.isArray(wpPartners) && wpPartners.length > 0) {
     const p = wpPartners[0];
-    const featuredMedia = p._embedded?.['wp:featuredmedia']?.[0]?.source_url;
-    const cleanExcerpt = p.excerpt?.rendered
-      ? p.excerpt.rendered.replace(/<[^>]+>/g, '').trim()
-      : p.meta?.description || '';
+    const resolvedImg = resolveFeaturedImage(p, p.meta?.featured_image || p.meta?.logo_url);
+    const cleanExcerpt = stripHtmlAndDecode(p.excerpt?.rendered) || decodeHtml(p.meta?.description || '');
 
     return {
       id: p.id,
       name: decodeHtml(p.title?.rendered || 'Partenaire'),
       slug: p.slug || `partenaire-${p.id}`,
-      logoUrl: sanitizeUrl(featuredMedia || p.meta?.logo_url || ''),
-      featuredImage: sanitizeUrl(featuredMedia || p.meta?.featured_image || p.meta?.logo_url || ''),
+      logoUrl: sanitizeUrl(p.meta?.logo_url || resolvedImg),
+      featuredImage: resolvedImg,
       type: (p.meta?.type as MIDHPartner['type']) || 'technique',
-      typeLabel: p.meta?.type_label || (p.meta?.type === 'bailleur' ? 'Bailleur Institutionnel' : p.meta?.type === 'societe_civile' ? 'Société Civile' : 'Partenaire Technique'),
+      typeLabel: decodeHtml(p.meta?.type_label || (p.meta?.type === 'bailleur' ? 'Bailleur Institutionnel' : p.meta?.type === 'societe_civile' ? 'Société Civile' : 'Partenaire Technique')),
       websiteUrl: p.meta?.website_url,
-      description: cleanExcerpt || p.meta?.description,
+      description: cleanExcerpt || decodeHtml(p.meta?.description),
       excerpt: cleanExcerpt,
       content: p.content?.rendered || '',
       order: p.menu_order || 0,

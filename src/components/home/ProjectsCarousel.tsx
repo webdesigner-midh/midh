@@ -138,12 +138,16 @@ export default function ProjectsCarousel({ projects }: ProjectsCarouselProps) {
                 className="snap-start shrink-0 w-[300px] sm:w-[360px] lg:w-[380px] bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm border border-outline-variant/40 flex flex-col justify-between hover:shadow-md transition-shadow"
               >
                 {/* En-tête carte visuel */}
-                <div className="h-44 bg-surface-container flex flex-col items-center justify-center p-6 text-center text-tertiary border-b border-outline-variant/30 relative">
+                <div
+                  className={`h-48 bg-surface-container flex flex-col items-center justify-center text-center text-tertiary border-b border-outline-variant/30 relative overflow-hidden ${
+                    project.coverImage ? 'p-0' : 'p-6'
+                  }`}
+                >
                   {project.coverImage ? (
                     <img
                       src={project.coverImage}
                       alt={project.title}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-center"
                     />
                   ) : (
                     <>
@@ -158,8 +162,14 @@ export default function ProjectsCarousel({ projects }: ProjectsCarouselProps) {
                       </span>
                     </>
                   )}
-                  <span className="absolute top-3 right-3 px-2 py-0.5 rounded bg-secondary-container/60 text-secondary font-label-md text-label-md font-semibold">
-                    0{idx + 1}
+                  <span
+                    className={`absolute top-3 right-3 px-2.5 py-0.5 rounded-md font-label-md text-label-md font-semibold shadow-xs ${
+                      project.coverImage
+                        ? 'bg-[#0B3827]/85 text-white backdrop-blur-md'
+                        : 'bg-secondary-container/60 text-secondary'
+                    }`}
+                  >
+                    {idx < 9 ? `0${idx + 1}` : idx + 1}
                   </span>
                 </div>
 
@@ -172,7 +182,7 @@ export default function ProjectsCarousel({ projects }: ProjectsCarouselProps) {
                     <h3 className="font-headline-sm text-headline-sm text-[#0B3827] font-bold leading-snug">
                       {project.title}
                     </h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+                    <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed line-clamp-3">
                       {project.excerpt}
                     </p>
                   </div>

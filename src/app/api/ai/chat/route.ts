@@ -246,15 +246,15 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Modèles officiels stables Google Gemini API (gemini-3.5-flash-lite en priorité : ultra-rapide et confirmé actif)
+    // Modèles officiels stables Google Gemini API (gemini-3.6-flash confirmé le plus réactif sur Vercel)
     const candidateModels = Array.from(
       new Set(
         [
           process.env.GEMINI_MODEL?.trim(),
+          'gemini-3.6-flash',
           'gemini-3.5-flash-lite',
           'gemini-2.5-flash',
           'gemini-3.8-flash',
-          'gemini-3.6-flash',
         ].filter((m): m is string => Boolean(m))
       )
     );
@@ -267,7 +267,7 @@ export async function POST(req: NextRequest) {
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 9000);
+        const timeoutId = setTimeout(() => controller.abort(), 7500);
         const response = await fetch(geminiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

@@ -2,8 +2,8 @@
 /**
  * Plugin Name: MIDH Headless Core
  * Plugin URI: https://midh-ci.org
- * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.0.0 : Gestion du Mot du Président, Organigramme statutaire, Compteur de vues, Webhooks Next.js et personnalisation MIDH Studio.
- * Version: 2.0.0
+ * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.1.0 : Exposition directe des images mises en avant (featured_image_url), support complet des métadonnées REST (Projets, Partenaires, Documents), Mot du Président, Organigramme et MIDH Studio.
+ * Version: 2.1.0
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -146,7 +146,7 @@ class MIDH_Headless_Core {
             'show_in_rest' => true,
             'rest_base'    => 'midh_project',
             'menu_icon'    => 'dashicons-clipboard',
-            'supports'     => array('title', 'editor', 'excerpt', 'thumbnail', 'page-attributes'),
+            'supports'     => array('title', 'editor', 'excerpt', 'thumbnail', 'page-attributes', 'custom-fields'),
             'has_archive'  => true,
             'rewrite'      => array('slug' => 'projets'),
         ));
@@ -167,7 +167,7 @@ class MIDH_Headless_Core {
             'show_in_rest' => true,
             'rest_base'    => 'midh_document',
             'menu_icon'    => 'dashicons-pdf',
-            'supports'     => array('title', 'editor', 'excerpt', 'thumbnail'),
+            'supports'     => array('title', 'editor', 'excerpt', 'thumbnail', 'custom-fields'),
             'has_archive'  => true,
             'rewrite'      => array('slug' => 'documents'),
         ));
@@ -207,7 +207,7 @@ class MIDH_Headless_Core {
             'show_in_rest' => true,
             'rest_base'    => 'midh_partner',
             'menu_icon'    => 'dashicons-businessperson',
-            'supports'     => array('title', 'editor', 'thumbnail', 'excerpt'),
+            'supports'     => array('title', 'editor', 'thumbnail', 'excerpt', 'custom-fields'),
             'has_archive'  => true,
             'rewrite'      => array('slug' => 'partenaires'),
         ));
@@ -425,6 +425,37 @@ class MIDH_Headless_Core {
      * 3. Endpoints REST API personnalisés pour le MIDH
      */
     public function register_rest_routes() {
+        // Exposer directement l'URL de l'image mise en avant sur tous les contenus publics
+        // (évite les erreurs 401 sur /wp/v2/media pour les pièces jointes attachées aux CPT)
+        register_rest_field(
+            array('post', 'midh_project', 'midh_partner', 'midh_document', 'midh_team'),
+            'featured_image_url',
+            array(
+                'get_callback' => function ($object) {
+                    $post_id = isset($object['id']) ? (int) $object['id'] : 0;
+                    if (!$post_id) {
+                        return '';
+                    }
+                    $url = get_the_post_thumbnail_url($post_id, 'large');
+                    if (!$url) {
+                        $url = get_the_post_thumbnail_url($post_id, 'full');
+                    }
+                    if (!$url) {
+                        $thumb_id = get_post_thumbnail_id($post_id);
+                        if ($thumb_id) {
+                            $url = wp_get_attachment_url($thumb_id);
+                        }
+                    }
+                    return $url ? esc_url_raw($url) : '';
+                },
+                'schema' => array(
+                    'description' => 'URL directe de l\'image mise en avant',
+                    'type'        => 'string',
+                    'context'     => array('view', 'edit'),
+                ),
+            )
+        );
+
         register_rest_route('midh/v1', '/options', array(
             'methods'  => 'GET',
             'callback' => array($this, 'get_site_options_endpoint'),
