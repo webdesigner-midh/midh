@@ -143,8 +143,8 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
             {article.title}
           </h1>
 
-          {/* Chapô / Excerpt si présent */}
-          {article.excerpt && (
+          {/* Chapô / Excerpt si présent et non auto-tronqué */}
+          {article.excerpt && !/\[\s*(?:\.\.\.|…)\s*\]\s*$/.test(article.excerpt.trim()) && (
             <p className="font-body-lg text-base sm:text-lg md:text-xl text-on-surface-variant leading-relaxed font-medium border-l-4 border-primary pl-4 sm:pl-5 bg-white/70 py-3 rounded-r-xl shadow-xs">
               {article.excerpt}
             </p>
@@ -166,17 +166,25 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
 
       {/* 2. CONTENU PRINCIPAL + IMAGE MISE EN AVANT */}
       <main className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8 mt-8 sm:mt-10">
-        {/* Grande Image à la Une */}
+        {/* Grande Image à la Une (cadre adaptatif non-coupé pour photos, affiches ou communiqués) */}
         {article.featuredImage ? (
-          <div className="w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-lg border border-outline-variant/40 mb-8 sm:mb-12 bg-surface-container">
+          <div className="relative w-full rounded-2xl overflow-hidden shadow-lg border border-outline-variant/40 mb-8 sm:mb-10 bg-slate-100">
             <img
               src={article.featuredImage}
-              alt={article.title}
-              className="w-full h-full object-cover"
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-25 pointer-events-none select-none"
             />
+            <div className="relative z-10 w-full flex items-center justify-center p-3 sm:p-5">
+              <img
+                src={article.featuredImage}
+                alt={article.title}
+                className="w-auto max-w-full max-h-[340px] sm:max-h-[480px] object-contain rounded-xl shadow-sm"
+              />
+            </div>
           </div>
         ) : (
-          <div className="w-full h-48 sm:h-64 rounded-2xl bg-gradient-to-br from-[#e8efe9] to-[#d6e4d7] flex flex-col items-center justify-center text-center p-6 mb-12 border border-outline-variant/30">
+          <div className="w-full h-48 sm:h-64 rounded-2xl bg-gradient-to-br from-[#e8efe9] to-[#d6e4d7] flex flex-col items-center justify-center text-center p-6 mb-10 border border-outline-variant/30">
             <span className="material-symbols-outlined text-[48px] text-primary/60 mb-2">newspaper</span>
             <span className="font-label-md text-label-md uppercase tracking-wider font-bold text-[#0B3827]">
               Publication officielle MIDH
@@ -189,7 +197,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
 
         {/* Corps de l'article HTML rendu proprement et sécurisé */}
         <article
-          className="article-body bg-white rounded-2xl p-6 sm:p-10 md:p-14 shadow-sm border border-outline-variant/40 text-[#181d1a]"
+          className="article-body bg-white rounded-2xl p-5 sm:p-8 md:p-12 shadow-sm border border-outline-variant/40 text-[#181d1a] overflow-hidden"
           // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml
           dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(article.content) }}
         />

@@ -99,32 +99,40 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
             )}
           </div>
 
-          <h1 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-[2.75rem] text-[#0B3827] font-extrabold leading-[1.18] tracking-tight">
+          <h1 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-[2.75rem] text-[#0B3827] font-extrabold leading-[1.18] tracking-tight break-words">
             {project.title}
           </h1>
 
-          {project.excerpt && (
-            <p className="font-body-lg text-base sm:text-lg text-on-surface-variant leading-relaxed font-normal">
+          {project.excerpt && !/\[\s*(?:\.\.\.|…)\s*\]\s*$/.test(project.excerpt.trim()) && (
+            <p className="font-body-lg text-base sm:text-lg text-on-surface-variant leading-relaxed font-normal border-l-4 border-primary pl-4 bg-white/70 py-2.5 rounded-r-xl">
               {project.excerpt}
             </p>
           )}
         </header>
 
-        {/* Image de couverture si disponible */}
+        {/* Image de couverture (cadre adaptatif non-coupé : photos paysage, carrées ou affiches) */}
         {project.coverImage && (
-          <div className="w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-md max-h-[460px] bg-surface-container-high">
+          <div className="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-md border border-outline-variant/40 bg-slate-100">
             <img
               src={project.coverImage}
-              alt={project.title}
-              className="w-full h-full object-cover object-center max-h-[460px]"
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-25 pointer-events-none select-none"
             />
+            <div className="relative z-10 w-full flex items-center justify-center p-3 sm:p-5">
+              <img
+                src={project.coverImage}
+                alt={project.title}
+                className="w-auto max-w-full max-h-[340px] sm:max-h-[460px] object-contain rounded-xl shadow-sm"
+              />
+            </div>
           </div>
         )}
 
-        {/* Corps principal : 2 colonnes (Contenu riche + Panneau d'action) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+        {/* Corps principal : 2 colonnes (Contenu riche + Panneau latéral sticky) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* Colonne principale (8 colonnes) */}
-          <div className="lg:col-span-8 bg-surface-container-lowest p-6 sm:p-10 rounded-2xl sm:rounded-3xl border border-outline-variant/30 shadow-xs flex flex-col gap-6">
+          <div className="lg:col-span-8 bg-surface-container-lowest p-5 sm:p-8 md:p-10 rounded-2xl sm:rounded-3xl border border-outline-variant/30 shadow-xs flex flex-col gap-6 overflow-hidden">
             <h2 className="font-headline-sm text-lg sm:text-xl text-[#0B3827] font-bold border-b border-surface-container pb-3">
               Présentation et objectifs du projet
             </h2>
@@ -136,8 +144,8 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
             />
           </div>
 
-          {/* Colonne latérale : Fiche technique et Actions (4 colonnes) */}
-          <aside className="lg:col-span-4 flex flex-col gap-6">
+          {/* Colonne latérale sticky : Fiche technique et Actions (4 colonnes) */}
+          <aside className="lg:col-span-4 lg:sticky lg:top-28 flex flex-col gap-6">
             {/* Fiche technique */}
             <div className="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/30 shadow-xs flex flex-col gap-4">
               <h3 className="font-title-lg text-base sm:text-lg text-[#0B3827] font-bold pb-2 border-b border-surface-container">

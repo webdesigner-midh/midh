@@ -120,28 +120,30 @@ export default async function PartnerDetailPage({ params }: PartnerPageProps) {
       </section>
 
       {/* 2. CONTENU PRINCIPAL & COLONNE LATÉRALE */}
-      <section className="py-12 sm:py-16">
-        <div className="site-container grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+      <section className="py-10 sm:py-16">
+        <div className="site-container grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* Article principal */}
           <div className="lg:col-span-8 flex flex-col gap-8">
-            {/* Image à la une */}
-            <div className="relative w-full h-64 sm:h-96 rounded-2xl overflow-hidden shadow-lg border border-outline-variant/40 bg-surface-container">
+            {/* Image à la une (cadre adaptatif non-coupé) */}
+            <div className="relative w-full rounded-2xl overflow-hidden shadow-md border border-outline-variant/40 bg-slate-100">
               <img
                 src={featuredImg}
-                alt={partner.name}
-                className="w-full h-full object-cover object-center"
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-25 pointer-events-none select-none"
               />
+              <div className="relative z-10 w-full flex items-center justify-center p-3 sm:p-5">
+                <img
+                  src={featuredImg}
+                  alt={partner.name}
+                  className="w-auto max-w-full max-h-[320px] sm:max-h-[420px] object-contain rounded-xl shadow-sm"
+                />
+              </div>
             </div>
 
-            {/* Corps de l'article formaté */}
+            {/* Corps de l'article formaté & 100% responsive */}
             <div
-              className="prose prose-lg max-w-none text-tertiary leading-relaxed
-                [&_h2]:text-[#0B3827] [&_h2]:font-bold [&_h2]:text-2xl [&_h2]:mt-8 [&_h2]:mb-4
-                [&_h3]:text-[#0B3827] [&_h3]:font-bold [&_h3]:text-xl [&_h3]:mt-6 [&_h3]:mb-3
-                [&_p]:mb-4 [&_p]:text-base [&_p]:sm:text-lg [&_p]:leading-relaxed
-                [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-6 [&_ul]:space-y-2
-                [&_li]:text-tertiary
-                [&_strong]:text-[#0B3827] [&_strong]:font-semibold"
+              className="article-body bg-white rounded-2xl p-5 sm:p-8 md:p-10 border border-outline-variant/30 shadow-xs overflow-hidden"
               // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml
               dangerouslySetInnerHTML={{ __html: sanitizePartnerHtml(partner.content || `<p>${partner.description || ''}</p>`) }}
             />
@@ -158,8 +160,8 @@ export default async function PartnerDetailPage({ params }: PartnerPageProps) {
             </div>
           </div>
 
-          {/* Fiche récapitulative latérale */}
-          <aside className="lg:col-span-4 flex flex-col gap-6">
+          {/* Fiche récapitulative latérale sticky */}
+          <aside className="lg:col-span-4 lg:sticky lg:top-28 flex flex-col gap-6">
             <div className="p-6 rounded-2xl bg-surface-container-low border border-outline-variant/50 shadow-sm flex flex-col gap-4">
               <h3 className="font-display text-lg font-bold text-[#0B3827]">
                 Informations Clés
