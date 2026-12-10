@@ -1360,3 +1360,650 @@ td.column-categories a:hover {
   border-color: var(--midh-primary) !important;
 }
 
+/* ==========================================================================
+   MIDH WORKSPACE v2.2 — DESIGN MINI APPLICATION SAAS (ARDOISE & ÉMERAUDE)
+   ========================================================================== */
+body.wp-admin.midh-workspace {
+  --midh-primary: #059669;
+  --midh-primary-container: #047857;
+  --midh-surface: #f4f7fa;
+  --midh-surface-container: #eef2f6;
+  --midh-outline-variant: #e2e8f0;
+  --midh-on-surface: #0f172a;
+  --midh-on-surface-variant: #475569;
+  --midh-dark-sidebar: #0f172a;
+  --midh-dark-sidebar-hover: #1e293b;
+  background-color: #f4f7fa !important;
+}
+
+/* Barre latérale SaaS Ardoise Profond */
+body.midh-workspace #adminmenuback,
+body.midh-workspace #adminmenuwrap,
+body.midh-workspace #adminmenu {
+  background: linear-gradient(180deg, #0f172a 0%, #111827 100%) !important;
+  border-right: 1px solid rgba(148, 163, 184, 0.12) !important;
+}
+
+body.midh-workspace #adminmenu::before {
+  content: "MIDH WORKSPACE" !important;
+  color: #34d399 !important;
+  letter-spacing: 0.14em !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+  margin-bottom: 10px !important;
+}
+
+body.midh-workspace #adminmenu li.menu-top {
+  margin: 3px 10px !important;
+  border-radius: 10px !important;
+}
+
+body.midh-workspace #adminmenu li.menu-top:hover > a,
+body.midh-workspace #adminmenu li.opensub > a.menu-top {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #f8fafc !important;
+  border-radius: 10px !important;
+}
+
+body.midh-workspace #adminmenu li.current > a.menu-top,
+body.midh-workspace #adminmenu li.wp-has-current-submenu > a.wp-has-current-submenu {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.32) !important;
+}
+
+/* Topbar applicative épurée */
+body.midh-workspace #wpadminbar {
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
+}
+
+.midh-ab-brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+  letter-spacing: -0.01em !important;
+}
+
+.midh-ab-logo {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  object-fit: contain !important;
+  background: #ffffff !important;
+  padding: 1px !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+#wpadminbar #wp-admin-bar-midh-role-badge > a {
+  padding: 0 6px !important;
+  background: transparent !important;
+}
+
+.midh-ab-role-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 3px 10px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+}
+
+.midh-ab-role-admin { background: #ecfdf5 !important; color: #065f46 !important; border: 1px solid #a7f3d0 !important; }
+.midh-ab-role-editor { background: #eff6ff !important; color: #1e40af !important; border: 1px solid #bfdbfe !important; }
+.midh-ab-role-author { background: #f5f3ff !important; color: #5b21b6 !important; border: 1px solid #ddd6fe !important; }
+.midh-ab-role-contributor { background: #fffbeb !important; color: #92400e !important; border: 1px solid #fde68a !important; }
+
+#wpadminbar #wp-admin-bar-midh-toggle-ads > a {
+  border-radius: 8px !important;
+  margin: 7px 6px !important;
+  height: 34px !important;
+  line-height: 32px !important;
+  padding: 0 12px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+#wpadminbar #wp-admin-bar-midh-toggle-ads.midh-ab-ads-on > a {
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+  border: 1px solid #a7f3d0 !important;
+}
+
+#wpadminbar #wp-admin-bar-midh-toggle-ads.midh-ab-ads-off > a {
+  background: #fef2f2 !important;
+  color: #991b1b !important;
+  border: 1px solid #fecaca !important;
+}
+
+/* Conteneur Dashboard Pleine Largeur & Zéro Cadre WordPress */
+body.index-php #dashboard-widgets-wrap,
+body.index-php #dashboard-widgets,
+body.index-php #dashboard-widgets .postbox-container,
+body.index-php #dashboard-widgets #postbox-container-1 {
+  width: 100% !important;
+  max-width: 100% !important;
+  float: none !important;
+  display: block !important;
+}
+
+body.index-php #dashboard-widgets .postbox-container:not(#postbox-container-1) {
+  display: none !important;
+}
+
+#midh_dashboard_hub_widget {
+  width: 100% !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+#midh_dashboard_hub_widget .postbox-header {
+  display: none !important;
+}
+
+#midh_dashboard_hub_widget .inside {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* Widgets MIDH Workspace SaaS */
+.midh-ws-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 4px;
+}
+
+.midh-ws-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.midh-ws-toast-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+.midh-ws-toast-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+
+.midh-ws-hero {
+  background: linear-gradient(135deg, #0f172a 0%, #134e4a 55%, #065f46 100%);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 28px 32px;
+  box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.2);
+}
+
+.midh-ws-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.midh-ws-role-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: #a7f3d0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.midh-ws-date {
+  font-size: 12px;
+  color: #cbd5e1;
+  text-transform: capitalize;
+  font-weight: 500;
+}
+
+.midh-ws-hero h2 {
+  margin: 0 0 6px 0 !important;
+  font-size: 26px !important;
+  color: #ffffff !important;
+}
+
+.midh-ws-hero p {
+  margin: 0 0 20px 0 !important;
+  color: #cbd5e1 !important;
+  font-size: 14px !important;
+  max-width: 720px;
+  line-height: 1.55;
+}
+
+.midh-ws-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.midh-ws-btn-primary,
+.midh-ws-btn-secondary,
+.midh-ws-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.midh-ws-btn-primary {
+  background: #10b981;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+}
+
+.midh-ws-btn-primary:hover {
+  background: #059669;
+  transform: translateY(-1px);
+}
+
+.midh-ws-btn-secondary {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.midh-ws-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.midh-ws-btn-ghost {
+  background: transparent;
+  color: #a7f3d0 !important;
+  border: 1px solid rgba(167, 243, 208, 0.35);
+}
+
+.midh-ws-btn-ghost:hover {
+  background: rgba(167, 243, 208, 0.12);
+}
+
+/* Barre File de Validation / Suivi Contributeur */
+.midh-ws-review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 22px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.midh-ws-review-bar.has-pending {
+  background: linear-gradient(90deg, #fffbeb 0%, #ffffff 65%);
+  border-color: #fcd34d;
+}
+
+.midh-ws-review-bar.is-clear {
+  background: linear-gradient(90deg, #ecfdf5 0%, #ffffff 55%);
+  border-color: #a7f3d0;
+}
+
+.midh-ws-review-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.midh-ws-review-icon {
+  font-size: 22px;
+}
+
+.midh-ws-review-left strong {
+  display: block;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.midh-ws-review-left p {
+  margin: 2px 0 0 0 !important;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.midh-ws-review-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.midh-ws-review-links a {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #d97706;
+  color: #ffffff !important;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none !important;
+}
+
+.midh-ws-review-links a:hover {
+  background: #b45309;
+}
+
+.midh-ws-contrib-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.midh-ws-mini-kpi {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.midh-ws-mini-kpi.is-amber { border-left: 4px solid #d97706; }
+.midh-ws-mini-kpi.is-green { border-left: 4px solid #059669; }
+
+.midh-ws-mini-label { font-size: 13px; font-weight: 600; color: #334155; }
+.midh-ws-mini-val { font-size: 24px; font-weight: 800; color: #0f172a; font-family: 'Manrope', sans-serif; }
+
+/* Grille Modules 3 Colonnes */
+.midh-ws-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.midh-ws-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-top: 3px solid var(--card-accent, #059669);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.midh-ws-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.09);
+}
+
+.midh-ws-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.midh-ws-card-icon { font-size: 16px; }
+.midh-ws-card-title { font-size: 13px; font-weight: 700; color: #334155; flex: 1; }
+
+.midh-ws-pending-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.midh-ws-info-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.midh-ws-card-value {
+  font-family: 'Manrope', sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.midh-ws-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+  gap: 8px;
+}
+
+.midh-ws-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569 !important;
+  text-decoration: none !important;
+}
+
+.midh-ws-link:hover { color: #059669 !important; }
+
+.midh-ws-quick {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #0f172a !important;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none !important;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.midh-ws-quick:hover {
+  background: #059669;
+  color: #ffffff !important;
+}
+
+/* Double Widget Inférieur */
+.midh-ws-widgets-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+}
+
+.midh-ws-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.midh-ws-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.midh-ws-panel-head h3 {
+  margin: 0 !important;
+  font-size: 15px !important;
+  color: #0f172a !important;
+}
+
+.midh-ws-panel-sub {
+  font-size: 11.5px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.midh-ws-activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.midh-ws-activity-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+}
+
+.midh-ws-act-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.midh-ws-act-type {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #334155;
+  flex-shrink: 0;
+}
+
+.midh-ws-act-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.midh-ws-act-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.midh-ws-status-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.midh-ws-act-edit {
+  font-size: 12px;
+  font-weight: 700;
+  color: #059669 !important;
+  text-decoration: none !important;
+}
+
+.midh-ws-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.midh-ws-tip {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.midh-ws-tip strong {
+  display: block;
+  font-size: 13px;
+  color: #0f172a;
+  margin-bottom: 4px;
+}
+
+.midh-ws-tip p {
+  margin: 0 !important;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.midh-ws-empty {
+  font-size: 13px;
+  color: #64748b;
+  margin: 8px 0 0 0;
+}
+
+@media (max-width: 1180px) {
+  .midh-ws-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .midh-ws-widgets-row { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 782px) {
+  .midh-ws-grid,
+  .midh-ws-contrib-summary { grid-template-columns: 1fr; }
+  .midh-ws-hero { padding: 20px; }
+}
+
+/* ==========================================================================
+   BOUCLIER ANTI-PUBLICITÉS (ACTIF QUAND body.midh-ads-hidden EST PRÉSENT)
+   ========================================================================== */
+body.midh-ads-hidden .yoast-notification,
+body.midh-ads-hidden .wpseo-notice,
+body.midh-ads-hidden .yoast-promo,
+body.midh-ads-hidden [class*="yoast-banner"],
+body.midh-ads-hidden [id*="yoast-promo"],
+body.midh-ads-hidden [class*="lws_"],
+body.midh-ads-hidden [class*="lws-notice"],
+body.midh-ads-hidden [id*="lws_notice"],
+body.midh-ads-hidden .googlesitekit-notice,
+body.midh-ads-hidden .notice-info:not(.midh-keep-notice),
+body.midh-ads-hidden .notice-warning:not(.midh-keep-notice),
+body.midh-ads-hidden .update-nag,
+body.midh-ads-hidden #yoast-seo-premium-sidebar,
+body.midh-ads-hidden .wpseo-metabox-buy-button,
+body.midh-ads-hidden .lws-chat-widget,
+body.midh-ads-hidden #crisp-chatbox,
+body.midh-ads-hidden .crisp-client {
+  display: none !important;
+}
+
+/* Garder toujours visibles les vraies confirmations d'enregistrement et erreurs critiques */
+body.midh-ads-hidden .notice.notice-success,
+body.midh-ads-hidden .notice.notice-error,
+body.midh-ads-hidden div.updated,
+body.midh-ads-hidden div.error,
+body.midh-ads-hidden #message {
+  display: block !important;
+}
+
+

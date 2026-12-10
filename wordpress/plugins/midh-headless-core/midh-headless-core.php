@@ -2,8 +2,8 @@
 /**
  * Plugin Name: MIDH Headless Core
  * Plugin URI: https://midh-ci.org
- * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.1.0 : Exposition directe des images mises en avant (featured_image_url), support complet des métadonnées REST (Projets, Partenaires, Documents), Mot du Président, Organigramme et MIDH Studio.
- * Version: 2.1.0
+ * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.2.0 : MIDH Workspace SaaS (nouveau design moderne + favicon MIDH), contrôle Anti-Publicités activable/désactivable, tableaux de bord & menus par rôle (Admin, Éditeur, Auteur, Contributeur avec workflow de validation), images mises en avant REST et métadonnées complètes.
+ * Version: 2.2.0
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -47,15 +47,26 @@ class MIDH_Headless_Core {
         add_filter('wp_editor_set_quality', array($this, 'optimize_webp_quality'), 10, 2);
         add_filter('wp_handle_upload', array($this, 'convert_uploaded_image_to_webp'));
 
-        // Personnalisation complète de l'interface Admin & Login (MIDH Studio)
+        // Personnalisation complète de l'interface Admin & Login (MIDH Workspace SaaS)
         add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_theme'));
         add_action('login_enqueue_scripts', array($this, 'enqueue_login_theme'));
+        add_action('admin_head', array($this, 'inject_midh_admin_favicon'), 1);
+        add_action('login_head', array($this, 'inject_midh_admin_favicon'), 1);
+        add_filter('admin_body_class', array($this, 'add_midh_workspace_body_classes'));
         add_filter('login_headerurl', array($this, 'custom_login_logo_url'));
         add_filter('login_headertext', array($this, 'custom_login_logo_title'));
         add_action('admin_bar_menu', array($this, 'customize_admin_bar'), 999);
         add_filter('admin_footer_text', array($this, 'custom_admin_footer_text'));
         add_filter('update_footer', '__return_empty_string', 11);
-        add_action('wp_dashboard_setup', array($this, 'setup_midh_dashboard_hub'));
+        add_action('wp_dashboard_setup', array($this, 'setup_midh_dashboard_hub'), 999);
+
+        // RBAC par rôle, workflow de validation Contributeur & bouclier Anti-Publicités activable
+        add_action('admin_menu', array($this, 'filter_menus_by_role'), 999);
+        add_action('current_screen', array($this, 'block_unauthorized_admin_screens'));
+        add_filter('wp_insert_post_data', array($this, 'enforce_contributor_pending_workflow'), 10, 2);
+        add_action('admin_post_midh_toggle_ads', array($this, 'handle_toggle_admin_ads'));
+        add_action('in_admin_header', array($this, 'suppress_third_party_admin_ads'), 1000);
+        add_action('add_meta_boxes', array($this, 'hide_promo_metaboxes_for_non_admins'), 999);
 
         // Boîtes de métadonnées personnalisées pour Projets, Documents & Équipe
         add_action('add_meta_boxes', array($this, 'register_midh_meta_boxes'));
@@ -741,7 +752,7 @@ class MIDH_Headless_Core {
     }
 
     /**
-     * 5. Configuration des rôles : Éditeur MIDH
+     * 5. Configuration des rôles : Éditeur MIDH + Capacité d'upload pour Contributeur (sans publication)
      */
     public function setup_midh_roles() {
         add_role('midh_editor', __('Éditeur MIDH', 'midh-headless'), array(
@@ -754,6 +765,292 @@ class MIDH_Headless_Core {
             'delete_posts'           => false,
             'manage_categories'      => true,
         ));
+
+        // Permettre au Contributeur d'illustrer ses propositions (upload_files) tout en gardant publish_posts = false
+        $contributor = get_role('contributor');
+        if ($contributor && !$contributor->has_cap('upload_files')) {
+            $contributor->add_cap('upload_files');
+        }
+    }
+
+    /**
+     * Détermine le profil métier simplifié de l'utilisateur connecté
+     * Retourne : 'admin' | 'editor' | 'author' | 'contributor'
+     */
+    public function get_midh_user_profile() {
+        if (current_user_can('manage_options')) {
+            return 'admin';
+        }
+        if (current_user_can('edit_others_posts')) {
+            return 'editor';
+        }
+        if (current_user_can('publish_posts')) {
+            return 'author';
+        }
+        return 'contributor';
+    }
+
+    /**
+     * Vérifie si le mode Anti-Publicités est actif pour l'utilisateur courant
+     * (Toujours actif pour les non-administrateurs ; activable/désactivable par l'Administrateur)
+     */
+    public function is_admin_ads_hidden() {
+        if (!current_user_can('manage_options')) {
+            return true;
+        }
+        return get_option('midh_hide_admin_ads', '1') === '1';
+    }
+
+    /**
+     * Ajoute des classes CSS utiles sur <body> pour le thème SaaS, le rôle et le mode Anti-Pub
+     */
+    public function add_midh_workspace_body_classes($classes) {
+        $profile = $this->get_midh_user_profile();
+        $classes .= ' midh-workspace midh-role-' . sanitize_html_class($profile);
+        if ($this->is_admin_ads_hidden()) {
+            $classes .= ' midh-ads-hidden';
+        }
+        return $classes;
+    }
+
+    /**
+     * Injecte le favicon et l'icône d'application officiels du MIDH (remplace le logo WordPress)
+     */
+    public function inject_midh_admin_favicon() {
+        $frontend_url = rtrim(get_option('midh_frontend_url', 'https://www.midh-ci.org'), '/');
+        if (empty($frontend_url) || strpos($frontend_url, 'localhost') !== false) {
+            $frontend_url = 'https://www.midh-ci.org';
+        }
+        $icon_url  = esc_url($frontend_url . '/icon.png');
+        $apple_url = esc_url($frontend_url . '/apple-icon.png');
+        ?>
+        <link rel="icon" type="image/png" sizes="32x32" href="<?php echo $icon_url; ?>" />
+        <link rel="icon" type="image/png" sizes="192x192" href="<?php echo $icon_url; ?>" />
+        <link rel="apple-touch-icon" href="<?php echo $apple_url; ?>" />
+        <meta name="theme-color" content="#0F172A" />
+        <script>
+        (function() {
+            var iconHref = <?php echo wp_json_encode($icon_url); ?>;
+            document.addEventListener('DOMContentLoaded', function() {
+                document.querySelectorAll('link[rel*="icon"]').forEach(function(el) {
+                    if (el.getAttribute('href') !== iconHref) {
+                        el.setAttribute('href', iconHref);
+                    }
+                });
+            });
+        })();
+        </script>
+        <?php
+    }
+
+    /**
+     * Supprime les bannières publicitaires / promo de plugins tiers lorsque Anti-Pub est activé,
+     * tout en préservant les notices MIDH et les vraies confirmations WordPress.
+     */
+    public function suppress_third_party_admin_ads() {
+        if (!$this->is_admin_ads_hidden()) {
+            return;
+        }
+        global $wp_filter;
+        $notice_hooks = array('admin_notices', 'all_admin_notices', 'user_admin_notices', 'network_admin_notices');
+        foreach ($notice_hooks as $hook_name) {
+            if (empty($wp_filter[$hook_name]) || !isset($wp_filter[$hook_name]->callbacks)) {
+                continue;
+            }
+            foreach ($wp_filter[$hook_name]->callbacks as $priority => $callbacks) {
+                foreach ($callbacks as $id => $cb) {
+                    // Conserver nos propres bannières MIDH (Newsroom, Galerie, etc.)
+                    if (is_array($cb['function']) && isset($cb['function'][0]) && $cb['function'][0] instanceof self) {
+                        continue;
+                    }
+                    // Conserver les notices natives core WordPress (settings_errors, update_nag géré en CSS)
+                    if (is_string($cb['function']) && in_array($cb['function'], array('settings_errors', '_admin_notice_post_locked'), true)) {
+                        continue;
+                    }
+                    // Supprimer les autres bannières promotionnelles (Yoast, LWS, Site Kit, etc.)
+                    remove_action($hook_name, $cb['function'], $priority);
+                }
+            }
+        }
+    }
+
+    /**
+     * Masque les métaboxes promotionnelles (Yoast SEO) pour les rôles Contributeur & Auteur
+     */
+    public function hide_promo_metaboxes_for_non_admins() {
+        $profile = $this->get_midh_user_profile();
+        if (in_array($profile, array('contributor', 'author'), true)) {
+            $post_types = array('post', 'midh_project', 'midh_document', 'midh_gallery', 'midh_slide', 'midh_partner');
+            foreach ($post_types as $pt) {
+                remove_meta_box('wpseo_meta', $pt, 'normal');
+            }
+        }
+    }
+
+    /**
+     * Bascule rapide 1-clic du mode Anti-Publicités (Administrateur uniquement)
+     */
+    public function handle_toggle_admin_ads() {
+        if (!current_user_can('manage_options')) {
+            wp_die(__('Action réservée aux administrateurs.', 'midh-headless'), 403);
+        }
+        check_admin_referer('midh_toggle_ads_nonce');
+
+        $current = get_option('midh_hide_admin_ads', '1');
+        $next    = ($current === '1') ? '0' : '1';
+        update_option('midh_hide_admin_ads', $next);
+
+        $redirect = wp_get_referer();
+        if (!$redirect) {
+            $redirect = admin_url('index.php');
+        }
+        $redirect = add_query_arg('midh_ads_toggled', $next, remove_query_arg('midh_ads_toggled', $redirect));
+        wp_safe_redirect($redirect);
+        exit;
+    }
+
+    /**
+     * Workflow obligatoire : tout contenu créé/soumis par un Contributeur (sans publish_posts)
+     * passe automatiquement en statut 'pending' (En attente de validation) s'il tente de publier.
+     */
+    public function enforce_contributor_pending_workflow($data, $postarr) {
+        if (!is_user_logged_in() || current_user_can('publish_posts')) {
+            return $data;
+        }
+        $controlled_types = array('post', 'midh_project', 'midh_document', 'midh_gallery', 'midh_slide', 'midh_partner');
+        if (isset($data['post_type']) && in_array($data['post_type'], $controlled_types, true)) {
+            if (isset($data['post_status']) && $data['post_status'] === 'publish') {
+                $data['post_status'] = 'pending';
+            }
+        }
+        return $data;
+    }
+
+    /**
+     * Filtre les menus latéraux selon le poste / rôle de l'utilisateur
+     */
+    public function filter_menus_by_role() {
+        $profile = $this->get_midh_user_profile();
+
+        // L'administrateur garde tous ses menus techniques
+        if ($profile === 'admin') {
+            return;
+        }
+
+        // Menus techniques toujours masqués pour tous les non-administrateurs
+        $always_hidden = array(
+            'midh-headless-settings',
+            'midh-ai',
+            'edit.php?post_type=page',
+            'edit-comments.php',
+            'themes.php',
+            'plugins.php',
+            'users.php',
+            'tools.php',
+            'options-general.php',
+            'wpseo_dashboard',
+            'wpseo_workouts',
+            'googlesitekit-dashboard',
+            'lws-cleaner',
+            'lws-optimize',
+            'lws-tools',
+            'lws_optimize',
+            'lws_cleaner',
+            'lws_tools',
+            'edit.php?post_type=midh_donation', // Finances strictement réservées à l'Administrateur
+        );
+
+        foreach ($always_hidden as $slug) {
+            remove_menu_page($slug);
+        }
+
+        // Retirer aussi dynamiquement tout menu LWS / Yoast / Site Kit dont le slug varierait
+        global $menu;
+        if (is_array($menu)) {
+            foreach ($menu as $item) {
+                $menu_slug = isset($item[2]) ? (string) $item[2] : '';
+                if (
+                    stripos($menu_slug, 'lws') !== false ||
+                    stripos($menu_slug, 'wpseo') !== false ||
+                    stripos($menu_slug, 'googlesitekit') !== false
+                ) {
+                    remove_menu_page($menu_slug);
+                }
+            }
+        }
+
+        // Restrictions supplémentaires pour l'Auteur
+        if ($profile === 'author') {
+            $author_hidden = array(
+                'edit.php?post_type=midh_slide',
+                'edit.php?post_type=midh_document',
+                'edit.php?post_type=midh_team',
+                'edit.php?post_type=midh_partner',
+                'edit.php?post_type=midh_subscriber',
+                'edit.php?post_type=midh_volunteer',
+            );
+            foreach ($author_hidden as $slug) {
+                remove_menu_page($slug);
+            }
+        }
+
+        // Restrictions supplémentaires pour le Contributeur (il peut proposer tous les contenus publics du site,
+        // mais n'accède pas aux données RH/sensibles ni aux réglages techniques)
+        if ($profile === 'contributor') {
+            $contributor_hidden = array(
+                'edit.php?post_type=midh_team',
+                'edit.php?post_type=midh_subscriber',
+                'edit.php?post_type=midh_volunteer',
+            );
+            foreach ($contributor_hidden as $slug) {
+                remove_menu_page($slug);
+            }
+        }
+    }
+
+    /**
+     * Contrôle d'accès RBAC strict côté serveur : bloque tout accès direct par URL aux écrans interdits
+     */
+    public function block_unauthorized_admin_screens($screen) {
+        if (!is_admin() || wp_doing_ajax() || !$screen) {
+            return;
+        }
+        $profile = $this->get_midh_user_profile();
+        if ($profile === 'admin') {
+            return;
+        }
+
+        $post_type = isset($screen->post_type) ? (string) $screen->post_type : '';
+        $screen_id = isset($screen->id) ? (string) $screen->id : '';
+        $base      = isset($screen->base) ? (string) $screen->base : '';
+
+        // Écrans toujours interdits aux non-administrateurs
+        $forbidden_post_types = array('midh_donation', 'page');
+        $forbidden_bases      = array('plugins', 'themes', 'users', 'tools', 'options-general', 'edit-comments');
+
+        if ($profile === 'author') {
+            $forbidden_post_types = array_merge($forbidden_post_types, array('midh_slide', 'midh_document', 'midh_team', 'midh_partner', 'midh_subscriber', 'midh_volunteer'));
+        } elseif ($profile === 'contributor') {
+            $forbidden_post_types = array_merge($forbidden_post_types, array('midh_team', 'midh_subscriber', 'midh_volunteer'));
+        }
+
+        $is_blocked_plugin_screen = (
+            stripos($screen_id, 'midh-headless') !== false ||
+            stripos($screen_id, 'midh-workspace') !== false ||
+            stripos($screen_id, 'midh-ai') !== false ||
+            stripos($screen_id, 'lws') !== false ||
+            stripos($screen_id, 'wpseo') !== false ||
+            stripos($screen_id, 'googlesitekit') !== false
+        );
+
+        if (
+            in_array($post_type, $forbidden_post_types, true) ||
+            in_array($base, $forbidden_bases, true) ||
+            $is_blocked_plugin_screen
+        ) {
+            wp_safe_redirect(admin_url('index.php?midh_restricted=1'));
+            exit;
+        }
     }
 
     /**
@@ -847,6 +1144,102 @@ class MIDH_Headless_Core {
             'dashicons-shield',
             25
         );
+
+        add_submenu_page(
+            'midh-headless-settings',
+            __('Anti-Pub & Espace de Travail MIDH', 'midh-headless'),
+            __('🛡️ Anti-Pub & Rôles', 'midh-headless'),
+            'manage_options',
+            'midh-workspace-control',
+            array($this, 'render_workspace_control_page')
+        );
+    }
+
+    /**
+     * Page dédiée (Administrateur) : Activation/Désactivation des publicités & Matrice des rôles
+     */
+    public function render_workspace_control_page() {
+        if (!current_user_can('manage_options')) {
+            wp_die(__('Accès réservé aux administrateurs.', 'midh-headless'));
+        }
+
+        if (isset($_POST['midh_save_workspace_control']) && check_admin_referer('midh_workspace_control_action', 'midh_workspace_control_nonce')) {
+            $hide_ads = isset($_POST['midh_hide_admin_ads']) ? '1' : '0';
+            update_option('midh_hide_admin_ads', $hide_ads);
+            echo '<div class="notice notice-success is-dismissible" style="display:block !important;"><p><strong>✅ Préférences MIDH Workspace enregistrées avec succès.</strong></p></div>';
+        }
+
+        $hide_ads = get_option('midh_hide_admin_ads', '1') === '1';
+        ?>
+        <div class="wrap" style="max-width: 980px;">
+            <div style="background: linear-gradient(135deg, #0F172A 0%, #064E3B 100%); color: #ffffff; padding: 28px 32px; border-radius: 16px; margin: 16px 0 24px 0; box-shadow: 0 12px 30px rgba(15,23,42,0.12);">
+                <div style="display:inline-flex; align-items:center; gap:8px; padding:4px 12px; border-radius:999px; background:rgba(16,185,129,0.2); border:1px solid rgba(52,211,153,0.4); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#A7F3D0; margin-bottom:10px;">
+                    🛡️ Contrôle Administrateur · MIDH Workspace
+                </div>
+                <h1 style="color:#ffffff !important; margin:0 0 6px 0; font-size:24px;">Mode Bureau Propre (Anti-Publicités) &amp; Gouvernance des Comptes</h1>
+                <p style="margin:0; color:#CBD5E1; font-size:14px;">Masquez les bannières promotionnelles des extensions tierces (LWS, Yoast, Site Kit) et visualisez les droits automatiques de chaque rôle.</p>
+            </div>
+
+            <form method="post" style="background:#ffffff; border:1px solid #E2E8F0; border-radius:16px; padding:24px 28px; margin-bottom:24px; box-shadow:0 4px 16px rgba(15,23,42,0.04);">
+                <?php wp_nonce_field('midh_workspace_control_action', 'midh_workspace_control_nonce'); ?>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap;">
+                    <div style="max-width:660px;">
+                        <h2 style="margin:0 0 6px 0; font-size:18px; color:#0F172A;">🛡️ Masquer les publicités &amp; bannières parasites dans le tableau de bord</h2>
+                        <p style="margin:0; color:#475569; font-size:13px; line-height:1.6;">
+                            Lorsque cette option est activée, toutes les bannières promo (Yoast Premium, LWS Optimize/Cleaner, Site Kit, notifications commerciales) sont masquées pour vous offrir une interface légère, tout en conservant les vraies confirmations d'enregistrement et les erreurs critiques. <em>(Pour les Éditeurs, Auteurs et Contributeurs, le mode propre reste toujours activé automatiquement.)</em>
+                        </p>
+                    </div>
+                    <label style="display:inline-flex; align-items:center; gap:10px; background:<?php echo $hide_ads ? '#ECFDF5' : '#FEF2F2'; ?>; border:1px solid <?php echo $hide_ads ? '#A7F3D0' : '#FECACA'; ?>; padding:12px 18px; border-radius:12px; cursor:pointer; font-weight:700; color:<?php echo $hide_ads ? '#065F46' : '#991B1B'; ?>;">
+                        <input type="checkbox" name="midh_hide_admin_ads" value="1" <?php checked($hide_ads, true); ?> style="width:18px; height:18px; margin:0;" />
+                        <span><?php echo $hide_ads ? 'Anti-Pub ACTIF' : 'Publicités visibles'; ?></span>
+                    </label>
+                </div>
+                <div style="margin-top:20px; padding-top:16px; border-top:1px solid #F1F5F9;">
+                    <button type="submit" name="midh_save_workspace_control" class="button button-primary" style="padding:8px 20px; height:auto;">Enregistrer le réglage Anti-Pub</button>
+                </div>
+            </form>
+
+            <div style="background:#ffffff; border:1px solid #E2E8F0; border-radius:16px; padding:24px 28px; box-shadow:0 4px 16px rgba(15,23,42,0.04);">
+                <h2 style="margin:0 0 14px 0; font-size:18px; color:#0F172A;">👥 Matrice active des rôles &amp; tableaux de bord</h2>
+                <table class="widefat striped" style="border-radius:10px; overflow:hidden; border:1px solid #E2E8F0;">
+                    <thead>
+                        <tr>
+                            <th>Rôle WordPress</th>
+                            <th>Tableau de bord affiché</th>
+                            <th>Droits d'édition &amp; publication</th>
+                            <th>Sections techniques / Finances</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Administrateur</strong></td>
+                            <td>Vue complète + Statut API &amp; Anti-Pub</td>
+                            <td>Tous droits (création, validation, publication, suppression)</td>
+                            <td>✅ Accès complet (Dons, MIDH Headless, MIDH AI, Extensions, Comptes)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Éditeur / Éditeur MIDH</strong></td>
+                            <td>Pôle Édition &amp; Secrétariat + File de validation</td>
+                            <td>Articles, Projets, Documents, Galerie, Slides, Partenaires, Équipe, Bénévolat, Newsletter (peut valider &amp; publier)</td>
+                            <td>🔒 Bloqué (Dons, réglages API/IA, Extensions, LWS, Yoast, Comptes)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Auteur</strong></td>
+                            <td>Espace Rédacteur</td>
+                            <td>Ses Articles, Projets, Galerie &amp; Médias (peut publier ses propres contenus)</td>
+                            <td>🔒 Bloqué</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Contributeur</strong></td>
+                            <td>Espace Contribution + Suivi de mes soumissions</td>
+                            <td>Peut proposer &amp; illustrer Articles, Projets, Documents, Galerie, Slides, Partenaires → <strong>soumis à validation obligatoire</strong> (jamais publié directement)</td>
+                            <td>🔒 Bloqué (ne voit ni Équipe, ni Bénévoles, ni Newsletter, ni Dons, ni Technique)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <?php
     }
 
     public function register_settings() {
@@ -884,6 +1277,7 @@ class MIDH_Headless_Core {
         register_setting('midh_settings_group', 'midh_president_photo');
         register_setting('midh_settings_group', 'midh_president_image_position');
         register_setting('midh_settings_group', 'midh_president_signature_note');
+        register_setting('midh_settings_group', 'midh_hide_admin_ads');
     }
 
     public function render_admin_settings_page() {
@@ -1187,313 +1581,505 @@ class MIDH_Headless_Core {
     }
 
     public function customize_admin_bar($wp_admin_bar) {
-        // Nettoyer la barre supérieure : retirer les nœuds WordPress superflus ou encombrants
+        $profile = $this->get_midh_user_profile();
+
+        // Nettoyer la barre supérieure : retirer tous les nœuds WordPress superflus ou promo
         $wp_admin_bar->remove_node('wp-logo');
         $wp_admin_bar->remove_node('updates');
         $wp_admin_bar->remove_node('comments');
         $wp_admin_bar->remove_node('new-content');
         $wp_admin_bar->remove_node('search');
-
-        // Remplacer le nœud "site-name" par un bouton d'accueil clair qui ramène toujours au tableau de bord
         $wp_admin_bar->remove_node('site-name');
+
+        if ($profile !== 'admin' || $this->is_admin_ads_hidden()) {
+            $wp_admin_bar->remove_node('wpseo-menu');
+            $wp_admin_bar->remove_node('lws-optimize');
+            $wp_admin_bar->remove_node('lws_optimize');
+            $wp_admin_bar->remove_node('googlesitekit-adminbar');
+        }
+
+        $frontend_url = rtrim(get_option('midh_frontend_url', 'https://www.midh-ci.org'), '/');
+        if (empty($frontend_url) || strpos($frontend_url, 'localhost') !== false) {
+            $frontend_url = 'https://www.midh-ci.org';
+        }
+        $icon_url = esc_url($frontend_url . '/icon.png');
+
+        // Bouton App Logo : MIDH Workspace
         $wp_admin_bar->add_node(array(
             'id'    => 'midh-dashboard-home',
-            'title' => '🏛️ MIDH Studio · Tableau de bord',
+            'title' => '<span class="midh-ab-brand"><img src="' . $icon_url . '" alt="MIDH" class="midh-ab-logo" /><span>MIDH Workspace</span></span>',
             'href'  => admin_url('index.php'),
             'meta'  => array(
-                'title' => 'Retourner au tableau de bord d\'administration'
+                'title' => 'Retourner au tableau de bord MIDH Workspace'
             )
         ));
 
-        // Bouton d'accès direct au site frontend Next.js
-        $frontend_url = get_option('midh_frontend_url', 'http://localhost:3000');
+        // Badge de rôle dynamique
+        $role_labels = array(
+            'admin'       => 'Administrateur',
+            'editor'      => 'Pôle Édition',
+            'author'      => 'Rédacteur',
+            'contributor' => 'Contributeur',
+        );
+        $role_label = isset($role_labels[$profile]) ? $role_labels[$profile] : 'Membre';
+        $wp_admin_bar->add_node(array(
+            'id'    => 'midh-role-badge',
+            'title' => '<span class="midh-ab-role-pill midh-ab-role-' . esc_attr($profile) . '">' . esc_html($role_label) . '</span>',
+            'href'  => admin_url('index.php'),
+        ));
+
+        // Bouton d'accès direct au site public Next.js
         $wp_admin_bar->add_node(array(
             'id'    => 'midh-live-site',
-            'title' => '🌐 Voir le site public (Next.js)',
+            'title' => 'Voir le site public ↗',
             'href'  => esc_url($frontend_url),
             'meta'  => array(
                 'target' => '_blank',
-                'title'  => 'Ouvrir le site Next.js du MIDH dans un nouvel onglet'
+                'title'  => 'Ouvrir le portail public midh-ci.org dans un nouvel onglet'
             )
         ));
+
+        // Switch 1-clic Anti-Pub dans la barre supérieure (Administrateur uniquement)
+        if ($profile === 'admin') {
+            $ads_hidden = $this->is_admin_ads_hidden();
+            $toggle_url = wp_nonce_url(admin_url('admin-post.php?action=midh_toggle_ads'), 'midh_toggle_ads_nonce');
+            $wp_admin_bar->add_node(array(
+                'id'    => 'midh-toggle-ads',
+                'title' => $ads_hidden ? '🛡️ Anti-Pub : Actif' : '📢 Pubs visibles',
+                'href'  => esc_url($toggle_url),
+                'meta'  => array(
+                    'class' => $ads_hidden ? 'midh-ab-ads-on' : 'midh-ab-ads-off',
+                    'title' => $ads_hidden
+                        ? 'Cliquer pour réafficher temporairement les notices et bannières des extensions'
+                        : 'Cliquer pour masquer toutes les publicités et bannières parasites'
+                )
+            ));
+        }
     }
 
     public function custom_admin_footer_text() {
-        return '<span style="font-weight: 600; color: #006b1f;">MIDH Studio</span> — Portail de gestion de contenu du <strong>Mouvement Ivoirien des Droits Humains</strong> &copy; 2026. Tous droits réservés.';
+        return '<span style="font-weight: 700; color: #059669;">MIDH Workspace</span> — Application de gestion institutionnelle du <strong>Mouvement Ivoirien des Droits Humains</strong> &copy; 2026.';
     }
 
     public function setup_midh_dashboard_hub() {
         global $wp_meta_boxes;
 
-        // Retirer tous les widgets WordPress par défaut encombrants
-        unset($wp_meta_boxes['dashboard']['normal']['core']['dashboard_activity']);
-        unset($wp_meta_boxes['dashboard']['normal']['core']['dashboard_recent_comments']);
-        unset($wp_meta_boxes['dashboard']['normal']['core']['dashboard_site_health']);
-        unset($wp_meta_boxes['dashboard']['normal']['core']['dashboard_right_now']);
-        unset($wp_meta_boxes['dashboard']['normal']['core']['dashboard_incoming_links']);
-        unset($wp_meta_boxes['dashboard']['normal']['core']['dashboard_plugins']);
-        unset($wp_meta_boxes['dashboard']['side']['core']['dashboard_quick_press']);
-        unset($wp_meta_boxes['dashboard']['side']['core']['dashboard_primary']);
-        unset($wp_meta_boxes['dashboard']['side']['core']['dashboard_secondary']);
+        // Vider TOUS les widgets WordPress / plugins tiers (Yoast, Site Kit, LWS, etc.) pour un tableau de bord léger
+        if (isset($wp_meta_boxes['dashboard'])) {
+            $wp_meta_boxes['dashboard'] = array();
+        }
 
-        // Ajouter notre Hub Exclusif MIDH
+        // Ajouter notre Workspace Dynamique MIDH adapté au rôle
         wp_add_dashboard_widget(
             'midh_dashboard_hub_widget',
-            '🏛️ MIDH Studio — Vue Générale du Contenu',
+            'MIDH Workspace',
             array($this, 'render_midh_dashboard_hub')
         );
     }
 
     public function render_midh_dashboard_hub() {
-        $count_posts_obj     = wp_count_posts('post');
-        $count_posts         = isset($count_posts_obj->publish) ? (int) $count_posts_obj->publish : 0;
+        $profile      = $this->get_midh_user_profile();
+        $current_user = wp_get_current_user();
+        $display_name = !empty($current_user->first_name) ? $current_user->first_name : $current_user->display_name;
+        $user_id      = (int) $current_user->ID;
 
-        $count_media_obj     = wp_count_posts('attachment');
-        $count_media         = isset($count_media_obj->inherit) ? (int) $count_media_obj->inherit : 0;
+        $frontend_url = rtrim(get_option('midh_frontend_url', 'https://www.midh-ci.org'), '/');
+        if (empty($frontend_url) || strpos($frontend_url, 'localhost') !== false) {
+            $frontend_url = 'https://www.midh-ci.org';
+        }
+        $revalidate_secret = get_option('midh_revalidate_token', '');
+        $is_headless_ready = !empty($revalidate_secret) && !empty($frontend_url);
+        $ads_hidden        = $this->is_admin_ads_hidden();
 
-        $count_slides_obj    = wp_count_posts('midh_slide');
-        $count_slides        = isset($count_slides_obj->publish) ? (int) $count_slides_obj->publish : 0;
+        // Compteurs publiés & en attente par type de contenu
+        $get_counts = function ($pt) {
+            $obj = wp_count_posts($pt);
+            return array(
+                'publish' => isset($obj->publish) ? (int) $obj->publish : 0,
+                'pending' => isset($obj->pending) ? (int) $obj->pending : 0,
+                'draft'   => isset($obj->draft) ? (int) $obj->draft : 0,
+            );
+        };
 
-        $count_projects_obj  = wp_count_posts('midh_project');
-        $count_projects      = isset($count_projects_obj->publish) ? (int) $count_projects_obj->publish : 0;
+        $c_posts     = $get_counts('post');
+        $c_projects  = $get_counts('midh_project');
+        $c_docs      = $get_counts('midh_document');
+        $c_gallery   = $get_counts('midh_gallery');
+        $c_slides    = $get_counts('midh_slide');
+        $c_partners  = $get_counts('midh_partner');
+        $c_team      = $get_counts('midh_team');
+        $c_subs      = $get_counts('midh_subscriber');
+        $c_vols      = $get_counts('midh_volunteer');
+        $c_donations = $get_counts('midh_donation');
+        $media_obj   = wp_count_posts('attachment');
+        $count_media = isset($media_obj->inherit) ? (int) $media_obj->inherit : 0;
 
-        $count_docs_obj      = wp_count_posts('midh_document');
-        $count_docs          = isset($count_docs_obj->publish) ? (int) $count_docs_obj->publish : 0;
+        $total_pending = $c_posts['pending'] + $c_projects['pending'] + $c_docs['pending'] + $c_gallery['pending'] + $c_slides['pending'] + $c_partners['pending'];
 
-        $count_team_obj      = wp_count_posts('midh_team');
-        $count_team          = isset($count_team_obj->publish) ? (int) $count_team_obj->publish : 0;
+        // Compteurs personnels pour Contributeur / Auteur
+        $my_pending = 0;
+        $my_drafts  = 0;
+        $my_pub     = 0;
+        if (in_array($profile, array('contributor', 'author'), true)) {
+            $my_types = ($profile === 'author')
+                ? array('post', 'midh_project', 'midh_gallery')
+                : array('post', 'midh_project', 'midh_document', 'midh_gallery', 'midh_slide', 'midh_partner');
+            $my_q = new WP_Query(array(
+                'post_type'      => $my_types,
+                'author'         => $user_id,
+                'post_status'    => array('publish', 'pending', 'draft'),
+                'posts_per_page' => 100,
+                'fields'         => 'ids',
+            ));
+            foreach ($my_q->posts as $pid) {
+                $st = get_post_status($pid);
+                if ($st === 'pending') $my_pending++;
+                elseif ($st === 'draft') $my_drafts++;
+                elseif ($st === 'publish') $my_pub++;
+            }
+        }
 
-        $count_partners_obj  = wp_count_posts('midh_partner');
-        $count_partners      = isset($count_partners_obj->publish) ? (int) $count_partners_obj->publish : 0;
+        // Configuration visuelle & texte de bienvenue par rôle
+        $hero_configs = array(
+            'admin' => array(
+                'badge'    => 'Administrateur · Accès complet',
+                'subtitle' => 'Pilotez l’ensemble du portail institutionnel midh-ci.org, la synchronisation Next.js, les finances et les validations éditoriales.',
+                'actions'  => array(
+                    array('label' => '+ Rédiger une actualité', 'url' => admin_url('post-new.php'), 'primary' => true),
+                    array('label' => '+ Nouveau projet', 'url' => admin_url('post-new.php?post_type=midh_project'), 'primary' => false),
+                    array('label' => '+ Document PDF', 'url' => admin_url('post-new.php?post_type=midh_document'), 'primary' => false),
+                    array('label' => '🛡️ Anti-Pub & Rôles', 'url' => admin_url('admin.php?page=midh-workspace-control'), 'primary' => false),
+                ),
+            ),
+            'editor' => array(
+                'badge'    => 'Pôle Édition & Secrétariat · Direction adjointe',
+                'subtitle' => 'Publiez les actualités, projets, rapports et médias du MIDH, et validez les propositions soumises par les contributeurs.',
+                'actions'  => array(
+                    array('label' => '+ Rédiger une actualité', 'url' => admin_url('post-new.php'), 'primary' => true),
+                    array('label' => '+ Nouveau projet', 'url' => admin_url('post-new.php?post_type=midh_project'), 'primary' => false),
+                    array('label' => '+ Document PDF', 'url' => admin_url('post-new.php?post_type=midh_document'), 'primary' => false),
+                    array('label' => '+ Photo / Vidéo', 'url' => admin_url('post-new.php?post_type=midh_gallery'), 'primary' => false),
+                ),
+            ),
+            'author' => array(
+                'badge'    => 'Espace Rédacteur · Publication autonome',
+                'subtitle' => 'Rédigez, illustrez avec la médiathèque et publiez vos articles et programmes terrain avec l’aide de MIDH AI.',
+                'actions'  => array(
+                    array('label' => '+ Rédiger une actualité', 'url' => admin_url('post-new.php'), 'primary' => true),
+                    array('label' => '+ Nouveau projet', 'url' => admin_url('post-new.php?post_type=midh_project'), 'primary' => false),
+                    array('label' => '+ Photo / Vidéo', 'url' => admin_url('post-new.php?post_type=midh_gallery'), 'primary' => false),
+                ),
+            ),
+            'contributor' => array(
+                'badge'    => 'Espace Contributeur · Soumission à validation',
+                'subtitle' => 'Proposez des actualités, programmes, documents ou visuels pour alimenter le site. Chaque proposition est relue puis publiée par l’équipe éditoriale.',
+                'actions'  => array(
+                    array('label' => '+ Proposer une actualité', 'url' => admin_url('post-new.php'), 'primary' => true),
+                    array('label' => '+ Proposer un projet', 'url' => admin_url('post-new.php?post_type=midh_project'), 'primary' => false),
+                    array('label' => '+ Proposer un document', 'url' => admin_url('post-new.php?post_type=midh_document'), 'primary' => false),
+                    array('label' => '+ Proposer une photo', 'url' => admin_url('post-new.php?post_type=midh_gallery'), 'primary' => false),
+                ),
+            ),
+        );
+        $hero = isset($hero_configs[$profile]) ? $hero_configs[$profile] : $hero_configs['contributor'];
 
-        $count_gallery_obj   = wp_count_posts('midh_gallery');
-        $count_gallery       = isset($count_gallery_obj->publish) ? (int) $count_gallery_obj->publish : 0;
+        // Cartes modules autorisées selon le rôle
+        $cards = array();
+        $cards[] = array(
+            'icon' => '📰', 'title' => 'Articles & Actualités', 'value' => $c_posts['publish'],
+            'pending' => $c_posts['pending'], 'accent' => '#059669',
+            'manage_label' => 'Voir les articles', 'manage_url' => admin_url('edit.php'),
+            'add_label' => $profile === 'contributor' ? '+ Proposer' : '+ Rédiger', 'add_url' => admin_url('post-new.php'),
+        );
+        $cards[] = array(
+            'icon' => '🎯', 'title' => 'Projets & Programmes', 'value' => $c_projects['publish'],
+            'pending' => $c_projects['pending'], 'accent' => '#0284C7',
+            'manage_label' => 'Voir les projets', 'manage_url' => admin_url('edit.php?post_type=midh_project'),
+            'add_label' => $profile === 'contributor' ? '+ Proposer' : '+ Nouveau', 'add_url' => admin_url('post-new.php?post_type=midh_project'),
+        );
 
-        $count_subs_obj      = wp_count_posts('midh_subscriber');
-        $count_subscribers   = isset($count_subs_obj->publish) ? (int) $count_subs_obj->publish : 0;
+        if ($profile !== 'author') {
+            $cards[] = array(
+                'icon' => '📄', 'title' => 'Documents & Rapports', 'value' => $c_docs['publish'],
+                'pending' => $c_docs['pending'], 'accent' => '#7C3AED',
+                'manage_label' => 'Gérer les PDF', 'manage_url' => admin_url('edit.php?post_type=midh_document'),
+                'add_label' => $profile === 'contributor' ? '+ Proposer' : '+ Ajouter', 'add_url' => admin_url('post-new.php?post_type=midh_document'),
+            );
+        }
 
-        $count_donations_obj = wp_count_posts('midh_donation');
-        $count_donations     = isset($count_donations_obj->publish) ? (int) $count_donations_obj->publish : 0;
+        $cards[] = array(
+            'icon' => '📸', 'title' => 'Galerie Photo & Vidéo', 'value' => $c_gallery['publish'],
+            'pending' => $c_gallery['pending'], 'accent' => '#0D9488',
+            'manage_label' => 'Gérer la galerie', 'manage_url' => admin_url('edit.php?post_type=midh_gallery'),
+            'add_label' => $profile === 'contributor' ? '+ Proposer' : '+ Ajouter', 'add_url' => admin_url('post-new.php?post_type=midh_gallery'),
+        );
 
-        $frontend_url        = get_option('midh_frontend_url', 'http://localhost:3000');
-        $revalidate_secret   = get_option('midh_revalidate_token', '');
-        $is_headless_ready   = !empty($revalidate_secret) && !empty($frontend_url);
+        if ($profile !== 'author') {
+            $cards[] = array(
+                'icon' => '🎞️', 'title' => 'Diapositives Accueil', 'value' => $c_slides['publish'],
+                'pending' => $c_slides['pending'], 'accent' => '#D97706',
+                'manage_label' => 'Carrousel accueil', 'manage_url' => admin_url('edit.php?post_type=midh_slide'),
+                'add_label' => $profile === 'contributor' ? '+ Proposer' : '+ Ajouter', 'add_url' => admin_url('post-new.php?post_type=midh_slide'),
+            );
+            $cards[] = array(
+                'icon' => '🤝', 'title' => 'Partenaires', 'value' => $c_partners['publish'],
+                'pending' => $c_partners['pending'], 'accent' => '#2563EB',
+                'manage_label' => 'Voir partenaires', 'manage_url' => admin_url('edit.php?post_type=midh_partner'),
+                'add_label' => $profile === 'contributor' ? '+ Proposer' : '+ Ajouter', 'add_url' => admin_url('post-new.php?post_type=midh_partner'),
+            );
+        }
 
+        $cards[] = array(
+            'icon' => '🖼️', 'title' => 'Bibliothèque Médias', 'value' => $count_media,
+            'pending' => 0, 'accent' => '#475569',
+            'manage_label' => 'Médiathèque', 'manage_url' => admin_url('upload.php'),
+            'add_label' => '+ Téléverser', 'add_url' => admin_url('media-new.php'),
+        );
+
+        if (in_array($profile, array('admin', 'editor'), true)) {
+            $cards[] = array(
+                'icon' => '🏛️', 'title' => 'Équipe & Gouvernance', 'value' => $c_team['publish'],
+                'pending' => 0, 'accent' => '#0F766E',
+                'manage_label' => 'Organigramme', 'manage_url' => admin_url('edit.php?post_type=midh_team'),
+                'add_label' => '+ Membre', 'add_url' => admin_url('post-new.php?post_type=midh_team'),
+            );
+            $cards[] = array(
+                'icon' => '🙋', 'title' => 'Candidatures Bénévoles', 'value' => $c_vols['publish'],
+                'pending' => 0, 'accent' => '#16A34A',
+                'manage_label' => 'Voir bénévoles', 'manage_url' => admin_url('edit.php?post_type=midh_volunteer'),
+                'add_label' => '📥 CSV', 'add_url' => wp_nonce_url(admin_url('admin-post.php?action=midh_export_volunteers'), 'midh_export_volunteers_nonce'),
+            );
+            $cards[] = array(
+                'icon' => '✉️', 'title' => 'Abonnés Newsletter', 'value' => $c_subs['publish'],
+                'pending' => 0, 'accent' => '#4F46E5',
+                'manage_label' => 'Gérer abonnés', 'manage_url' => admin_url('edit.php?post_type=midh_subscriber'),
+                'add_label' => '📥 CSV', 'add_url' => wp_nonce_url(admin_url('admin-post.php?action=midh_export_subscribers'), 'midh_export_subscribers_nonce'),
+            );
+        }
+
+        if ($profile === 'admin') {
+            $cards[] = array(
+                'icon' => '💚', 'title' => 'Dons & Mécénat', 'value' => $c_donations['publish'],
+                'pending' => 0, 'accent' => '#059669', 'badge' => 'Admin · Finances',
+                'manage_label' => 'Registre des dons', 'manage_url' => admin_url('edit.php?post_type=midh_donation'),
+                'add_label' => '📥 CSV', 'add_url' => wp_nonce_url(admin_url('admin-post.php?action=midh_export_donations'), 'midh_export_donations_nonce'),
+            );
+            $cards[] = array(
+                'icon' => '⚡', 'title' => 'MIDH Headless & IA', 'value' => $is_headless_ready ? 'Actif' : 'À régler',
+                'pending' => 0, 'accent' => '#0F172A', 'badge' => $is_headless_ready ? '● Synchronisé' : '○ En attente',
+                'manage_label' => 'Réglages API', 'manage_url' => admin_url('admin.php?page=midh-headless-settings'),
+                'add_label' => '🤖 MIDH AI', 'add_url' => admin_url('admin.php?page=midh-ai'),
+            );
+        }
+
+        // Activité récente filtrée selon le rôle
+        $recent_types = array('post', 'midh_project', 'midh_document', 'midh_gallery', 'midh_slide', 'midh_partner');
+        if ($profile === 'author') {
+            $recent_types = array('post', 'midh_project', 'midh_gallery');
+        }
+        $recent_args = array(
+            'post_type'      => $recent_types,
+            'post_status'    => array('publish', 'pending', 'draft'),
+            'posts_per_page' => 6,
+            'orderby'        => 'modified',
+            'order'          => 'DESC',
+        );
+        if ($profile === 'contributor') {
+            $recent_args['author'] = $user_id;
+        }
+        $recent_posts = get_posts($recent_args);
+
+        $type_labels = array(
+            'post'          => 'Actualité',
+            'midh_project'  => 'Projet',
+            'midh_document' => 'Document',
+            'midh_gallery'  => 'Galerie',
+            'midh_slide'    => 'Slide',
+            'midh_partner'  => 'Partenaire',
+        );
+        $status_badges = array(
+            'publish' => array('Publié', '#ECFDF5', '#065F46', '#A7F3D0'),
+            'pending' => array('En attente', '#FEF3C7', '#92400E', '#FDE68A'),
+            'draft'   => array('Brouillon', '#F1F5F9', '#475569', '#CBD5E1'),
+        );
         ?>
-        <style>
-            /* Forcer le conteneur du tableau de bord WordPress à utiliser 100% de la largeur */
-            body.index-php #dashboard-widgets-wrap,
-            body.index-php #dashboard-widgets,
-            body.index-php #dashboard-widgets .postbox-container,
-            body.index-php #dashboard-widgets #postbox-container-1,
-            body.index-php #dashboard-widgets #postbox-container-2,
-            body.index-php #dashboard-widgets #postbox-container-3,
-            body.index-php #dashboard-widgets #postbox-container-4 {
-                width: 100% !important;
-                max-width: 100% !important;
-                float: none !important;
-                display: block !important;
-            }
-            body.index-php #dashboard-widgets #postbox-container-2:empty,
-            body.index-php #dashboard-widgets #postbox-container-3:empty,
-            body.index-php #dashboard-widgets #postbox-container-4:empty,
-            body.index-php #dashboard-widgets .postbox-container:not(#postbox-container-1):empty {
-                display: none !important;
-                width: 0 !important;
-                height: 0 !important;
-            }
-            #midh_dashboard_hub_widget {
-                width: 100% !important;
-                max-width: 100% !important;
-                background: transparent !important;
-                border: none !important;
-                box-shadow: none !important;
-                margin-top: 10px !important;
-            }
-            #midh_dashboard_hub_widget .postbox-header {
-                display: none !important;
-            }
-            #midh_dashboard_hub_widget .inside {
-                padding: 0 !important;
-                margin: 0 !important;
-                width: 100% !important;
-            }
-
-            /* GRILLE DES CARTES : STRICTEMENT 2 PAR 2 CÔTE À CÔTE */
-            .midh-stats-grid {
-                display: grid !important;
-                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-                gap: 20px !important;
-                margin-bottom: 32px !important;
-                width: 100% !important;
-                box-sizing: border-box !important;
-            }
-            .midh-stat-card {
-                width: 100% !important;
-                min-width: 0 !important;
-                box-sizing: border-box !important;
-            }
-            @media (max-width: 782px) {
-                .midh-stats-grid {
-                    grid-template-columns: 1fr !important;
-                }
-            }
-        </style>
-        <div class="midh-hub-banner">
-            <h2>Bienvenue sur le portail d'administration du MIDH</h2>
-            <p>Ce tableau de bord vous permet d'administrer en toute simplicité l'ensemble des modules du portail institutionnel. Chaque élément ci-dessous est un raccourci direct vers son interface de gestion :</p>
-            <div class="midh-hub-actions">
-                <a href="<?php echo admin_url('post-new.php'); ?>" class="midh-hub-btn-primary">+ Rédiger une actualité</a>
-                <a href="<?php echo admin_url('post-new.php?post_type=midh_document'); ?>" class="midh-hub-btn-primary">+ Ajouter un document PDF</a>
-                <a href="<?php echo admin_url('post-new.php?post_type=midh_gallery'); ?>" class="midh-hub-btn-primary" style="background: #0B3827; border-color: #07261a;">📸 + Ajouter une photo / vidéo</a>
-                <a href="<?php echo esc_url($frontend_url); ?>" target="_blank" class="midh-hub-btn-outline">🌐 Ouvrir le site public</a>
-            </div>
-        </div>
-
-        <div class="midh-stats-grid">
-            <!-- 1. Articles & Actualités -->
-            <div class="midh-stat-card">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">📌 Articles &amp; Actualités</div>
+        <div class="midh-ws-wrap">
+            <?php if (isset($_GET['midh_restricted']) && $_GET['midh_restricted'] === '1') : ?>
+                <div class="midh-ws-toast midh-ws-toast-warn">
+                    <span>🔒</span>
+                    <span>Cette section est réservée à un autre niveau d’accès. Vous avez été redirigé vers votre espace de travail.</span>
                 </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_posts); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('edit.php'); ?>" class="midh-stat-link">Gérer les articles &rarr;</a>
-                    <a href="<?php echo admin_url('post-new.php'); ?>" class="midh-stat-quick-btn">+ Rédiger</a>
+            <?php endif; ?>
+
+            <?php if (isset($_GET['midh_ads_toggled']) && $profile === 'admin') : ?>
+                <div class="midh-ws-toast midh-ws-toast-ok">
+                    <span><?php echo $_GET['midh_ads_toggled'] === '1' ? '🛡️' : '📢'; ?></span>
+                    <span><?php echo $_GET['midh_ads_toggled'] === '1' ? 'Mode Bureau Propre activé : les publicités et bannières tierces sont désormais masquées.' : 'Mode Bureau Propre désactivé : les notices des extensions sont temporairement visibles.'; ?></span>
+                </div>
+            <?php endif; ?>
+
+            <!-- 1. En-tête applicatif personnalisé -->
+            <div class="midh-ws-hero">
+                <div class="midh-ws-hero-top">
+                    <span class="midh-ws-role-chip"><?php echo esc_html($hero['badge']); ?></span>
+                    <span class="midh-ws-date"><?php echo esc_html(date_i18n('l j F Y')); ?></span>
+                </div>
+                <h2>Bonjour, <?php echo esc_html($display_name); ?> 👋</h2>
+                <p><?php echo esc_html($hero['subtitle']); ?></p>
+                <div class="midh-ws-actions">
+                    <?php foreach ($hero['actions'] as $act) : ?>
+                        <a href="<?php echo esc_url($act['url']); ?>" class="<?php echo !empty($act['primary']) ? 'midh-ws-btn-primary' : 'midh-ws-btn-secondary'; ?>">
+                            <?php echo esc_html($act['label']); ?>
+                        </a>
+                    <?php endforeach; ?>
+                    <a href="<?php echo esc_url($frontend_url); ?>" target="_blank" rel="noopener" class="midh-ws-btn-ghost">
+                        🌐 Voir midh-ci.org ↗
+                    </a>
                 </div>
             </div>
 
-            <!-- 2. Médias & Fichiers -->
-            <div class="midh-stat-card">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">📁 Bibliothèque Médias</div>
+            <!-- 2. Widget File de validation (Admin & Éditeur) OU Suivi mes soumissions (Contributeur) -->
+            <?php if (in_array($profile, array('admin', 'editor'), true)) : ?>
+                <div class="midh-ws-review-bar <?php echo $total_pending > 0 ? 'has-pending' : 'is-clear'; ?>">
+                    <div class="midh-ws-review-left">
+                        <span class="midh-ws-review-icon"><?php echo $total_pending > 0 ? '⏳' : '✅'; ?></span>
+                        <div>
+                            <strong>
+                                <?php echo $total_pending > 0
+                                    ? sprintf('%d contenu(s) soumis par les contributeurs en attente de validation', $total_pending)
+                                    : 'File de validation éditoriale à jour'; ?>
+                            </strong>
+                            <p>
+                                <?php echo $total_pending > 0
+                                    ? 'Relisez puis cliquez sur « Publier » pour les mettre en ligne sur midh-ci.org.'
+                                    : 'Aucune proposition en attente de relecture pour le moment.'; ?>
+                            </p>
+                        </div>
+                    </div>
+                    <?php if ($total_pending > 0) : ?>
+                        <div class="midh-ws-review-links">
+                            <?php if ($c_posts['pending'] > 0) : ?>
+                                <a href="<?php echo esc_url(admin_url('edit.php?post_status=pending')); ?>">Articles (<?php echo $c_posts['pending']; ?>)</a>
+                            <?php endif; ?>
+                            <?php if ($c_projects['pending'] > 0) : ?>
+                                <a href="<?php echo esc_url(admin_url('edit.php?post_status=pending&post_type=midh_project')); ?>">Projets (<?php echo $c_projects['pending']; ?>)</a>
+                            <?php endif; ?>
+                            <?php if ($c_docs['pending'] > 0) : ?>
+                                <a href="<?php echo esc_url(admin_url('edit.php?post_status=pending&post_type=midh_document')); ?>">Documents (<?php echo $c_docs['pending']; ?>)</a>
+                            <?php endif; ?>
+                            <?php if ($c_gallery['pending'] > 0) : ?>
+                                <a href="<?php echo esc_url(admin_url('edit.php?post_status=pending&post_type=midh_gallery')); ?>">Galerie (<?php echo $c_gallery['pending']; ?>)</a>
+                            <?php endif; ?>
+                            <?php if ($c_slides['pending'] > 0) : ?>
+                                <a href="<?php echo esc_url(admin_url('edit.php?post_status=pending&post_type=midh_slide')); ?>">Slides (<?php echo $c_slides['pending']; ?>)</a>
+                            <?php endif; ?>
+                            <?php if ($c_partners['pending'] > 0) : ?>
+                                <a href="<?php echo esc_url(admin_url('edit.php?post_status=pending&post_type=midh_partner')); ?>">Partenaires (<?php echo $c_partners['pending']; ?>)</a>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_media); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('upload.php'); ?>" class="midh-stat-link">Voir la médiathèque &rarr;</a>
-                    <a href="<?php echo admin_url('media-new.php'); ?>" class="midh-stat-quick-btn">+ Ajouter</a>
+            <?php elseif ($profile === 'contributor') : ?>
+                <div class="midh-ws-contrib-summary">
+                    <div class="midh-ws-mini-kpi">
+                        <span class="midh-ws-mini-label">📝 Mes brouillons</span>
+                        <span class="midh-ws-mini-val"><?php echo esc_html($my_drafts); ?></span>
+                    </div>
+                    <div class="midh-ws-mini-kpi is-amber">
+                        <span class="midh-ws-mini-label">⏳ En attente de validation</span>
+                        <span class="midh-ws-mini-val"><?php echo esc_html($my_pending); ?></span>
+                    </div>
+                    <div class="midh-ws-mini-kpi is-green">
+                        <span class="midh-ws-mini-label">✅ Mes contenus publiés</span>
+                        <span class="midh-ws-mini-val"><?php echo esc_html($my_pub); ?></span>
+                    </div>
                 </div>
+            <?php endif; ?>
+
+            <!-- 3. Grille modulaire légère (uniquement les modules autorisés) -->
+            <div class="midh-ws-grid">
+                <?php foreach ($cards as $card) : ?>
+                    <div class="midh-ws-card" style="--card-accent: <?php echo esc_attr($card['accent']); ?>;">
+                        <div class="midh-ws-card-top">
+                            <span class="midh-ws-card-icon"><?php echo $card['icon']; ?></span>
+                            <span class="midh-ws-card-title"><?php echo esc_html($card['title']); ?></span>
+                            <?php if (!empty($card['pending']) && in_array($profile, array('admin', 'editor'), true)) : ?>
+                                <span class="midh-ws-pending-pill"><?php echo (int) $card['pending']; ?> à valider</span>
+                            <?php elseif (!empty($card['badge'])) : ?>
+                                <span class="midh-ws-info-pill"><?php echo esc_html($card['badge']); ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="midh-ws-card-value"><?php echo esc_html($card['value']); ?></div>
+                        <div class="midh-ws-card-footer">
+                            <a href="<?php echo esc_url($card['manage_url']); ?>" class="midh-ws-link"><?php echo esc_html($card['manage_label']); ?> &rarr;</a>
+                            <a href="<?php echo esc_url($card['add_url']); ?>" class="midh-ws-quick"><?php echo esc_html($card['add_label']); ?></a>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
             </div>
 
-            <!-- 3. Diapositives Accueil -->
-            <div class="midh-stat-card">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">🎞️ Diapositives Accueil</div>
+            <!-- 4. Double Widget inférieur : Activité récente + Panneau Outils & Guide -->
+            <div class="midh-ws-widgets-row">
+                <div class="midh-ws-panel">
+                    <div class="midh-ws-panel-head">
+                        <h3>🕒 <?php echo $profile === 'contributor' ? 'Mes dernières propositions' : 'Activité récente du portail'; ?></h3>
+                        <span class="midh-ws-panel-sub">6 derniers contenus</span>
+                    </div>
+                    <?php if (!empty($recent_posts)) : ?>
+                        <ul class="midh-ws-activity-list">
+                            <?php foreach ($recent_posts as $rp) :
+                                $pt_label = isset($type_labels[$rp->post_type]) ? $type_labels[$rp->post_type] : $rp->post_type;
+                                $st_info  = isset($status_badges[$rp->post_status]) ? $status_badges[$rp->post_status] : $status_badges['draft'];
+                                $edit_lnk = get_edit_post_link($rp->ID);
+                                ?>
+                                <li>
+                                    <div class="midh-ws-act-main">
+                                        <span class="midh-ws-act-type"><?php echo esc_html($pt_label); ?></span>
+                                        <span class="midh-ws-act-title"><?php echo esc_html($rp->post_title ? $rp->post_title : '(Sans titre)'); ?></span>
+                                    </div>
+                                    <div class="midh-ws-act-meta">
+                                        <span class="midh-ws-status-pill" style="background:<?php echo $st_info[1]; ?>; color:<?php echo $st_info[2]; ?>; border-color:<?php echo $st_info[3]; ?>;">
+                                            <?php echo esc_html($st_info[0]); ?>
+                                        </span>
+                                        <?php if ($edit_lnk) : ?>
+                                            <a href="<?php echo esc_url($edit_lnk); ?>" class="midh-ws-act-edit">Ouvrir</a>
+                                        <?php endif; ?>
+                                    </div>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php else : ?>
+                        <p class="midh-ws-empty">Aucun contenu enregistré pour le moment. Utilisez les boutons ci-dessus pour démarrer.</p>
+                    <?php endif; ?>
                 </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_slides); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('edit.php?post_type=midh_slide'); ?>" class="midh-stat-link">Gérer le carrousel &rarr;</a>
-                    <a href="<?php echo admin_url('post-new.php?post_type=midh_slide'); ?>" class="midh-stat-quick-btn">+ Ajouter</a>
-                </div>
-            </div>
 
-            <!-- 4. MIDH Headless (API & Webhooks) -->
-            <div class="midh-stat-card" style="border-top: 3px solid #006b1f;">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">⚡ MIDH Headless API</div>
-                    <span class="midh-stat-badge"><?php echo $is_headless_ready ? '● Connecté' : '○ En attente'; ?></span>
-                </div>
-                <div class="midh-stat-value" style="font-size: 20px; font-weight: 700; color: #006b1f; padding-top: 6px;">Next.js Sync</div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('admin.php?page=midh-headless-settings'); ?>" class="midh-stat-link">Réglages API &amp; Webhook &rarr;</a>
-                </div>
-            </div>
-
-            <!-- 5. Projets & Actions -->
-            <div class="midh-stat-card">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">🎯 Projets &amp; Actions</div>
-                </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_projects); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('edit.php?post_type=midh_project'); ?>" class="midh-stat-link">Voir les projets &rarr;</a>
-                    <a href="<?php echo admin_url('post-new.php?post_type=midh_project'); ?>" class="midh-stat-quick-btn">+ Nouveau</a>
-                </div>
-            </div>
-
-            <!-- 6. Documents & Rapports -->
-            <div class="midh-stat-card">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">📄 Documents &amp; Rapports</div>
-                </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_docs); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('edit.php?post_type=midh_document'); ?>" class="midh-stat-link">Gérer les documents &rarr;</a>
-                    <a href="<?php echo admin_url('post-new.php?post_type=midh_document'); ?>" class="midh-stat-quick-btn">+ Ajouter</a>
-                </div>
-            </div>
-
-            <!-- 7. Équipe & Gouvernance -->
-            <div class="midh-stat-card">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">👥 Équipe &amp; Gouvernance</div>
-                </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_team); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('edit.php?post_type=midh_team'); ?>" class="midh-stat-link">Voir l'équipe &rarr;</a>
-                    <a href="<?php echo admin_url('post-new.php?post_type=midh_team'); ?>" class="midh-stat-quick-btn">+ Ajouter</a>
-                </div>
-            </div>
-
-            <!-- 8. Partenaires Institutionnels -->
-            <div class="midh-stat-card">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">🤝 Partenaires</div>
-                </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_partners); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('edit.php?post_type=midh_partner'); ?>" class="midh-stat-link">Voir les partenaires &rarr;</a>
-                    <a href="<?php echo admin_url('post-new.php?post_type=midh_partner'); ?>" class="midh-stat-quick-btn">+ Ajouter</a>
-                </div>
-            </div>
-
-            <!-- 9. Galerie Photos & Vidéos -->
-            <div class="midh-stat-card" style="border-top: 3px solid #006b1f;">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">📸 Galerie Photos &amp; Vidéos</div>
-                </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_gallery); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('edit.php?post_type=midh_gallery'); ?>" class="midh-stat-link">Gérer la galerie &rarr;</a>
-                    <a href="<?php echo admin_url('post-new.php?post_type=midh_gallery'); ?>" class="midh-stat-quick-btn">+ Ajouter</a>
-                </div>
-            </div>
-
-            <!-- 10. Abonnés Newsletter -->
-            <div class="midh-stat-card" style="border-top: 3px solid #0B3827;">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">✉️ Abonnés Newsletter</div>
-                </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_subscribers); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('edit.php?post_type=midh_subscriber'); ?>" class="midh-stat-link">Gérer les abonnés &rarr;</a>
-                    <a href="<?php echo admin_url('admin-post.php?action=midh_export_subscribers'); ?>" class="midh-stat-quick-btn">📥 CSV</a>
-                </div>
-            </div>
-
-            <!-- 11. Dons & Mécénat MIDH -->
-            <div class="midh-stat-card" style="border-top: 3px solid #005a36;">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">💚 Dons &amp; Mécénat</div>
-                    <span class="midh-stat-badge" style="background:#dcfce7; color:#166534; border-color:#bbf7d0;">Reçus Fiscaux</span>
-                </div>
-                <div class="midh-stat-value"><?php echo esc_html($count_donations); ?></div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo admin_url('edit.php?post_type=midh_donation'); ?>" class="midh-stat-link">Historique des dons &rarr;</a>
-                    <a href="<?php echo admin_url('admin-post.php?action=midh_export_donations'); ?>" class="midh-stat-quick-btn" style="background:#005a36; color:#ffffff;">📥 CSV</a>
-                </div>
-            </div>
-
-            <!-- 12. Portail Public Headless Next.js -->
-            <div class="midh-stat-card" style="border-top: 3px solid #0B3827;">
-                <div class="midh-stat-top">
-                    <div class="midh-stat-label">🌐 Portail Public Next.js</div>
-                    <span class="midh-stat-badge" style="background:#e0f2fe; color:#0369a1; border-color:#bae6fd;">🚀 En ligne</span>
-                </div>
-                <div class="midh-stat-value" style="font-size: 19px; font-weight: 700; color: #0B3827; padding-top: 6px;">midh-ci.org</div>
-                <div class="midh-stat-footer">
-                    <a href="<?php echo esc_url($frontend_url); ?>" target="_blank" class="midh-stat-link">Visiter le site &rarr;</a>
-                    <a href="<?php echo esc_url(rtrim($frontend_url, '/') . '/don'); ?>" target="_blank" class="midh-stat-quick-btn" style="background:#006b1f; color:#ffffff;">Faire un don</a>
+                <div class="midh-ws-panel">
+                    <div class="midh-ws-panel-head">
+                        <h3>✨ Assistant &amp; Guide rapide</h3>
+                        <span class="midh-ws-panel-sub">MIDH Workspace</span>
+                    </div>
+                    <div class="midh-ws-tips">
+                        <div class="midh-ws-tip">
+                            <strong>🤖 Rédiger plus vite avec MIDH AI</strong>
+                            <p>Dans chaque écran d’article ou de projet, utilisez l’encadré <em>MIDH AI</em> à droite pour générer un brouillon, 5 titres ou corriger le style juridique.</p>
+                        </div>
+                        <?php if ($profile === 'contributor') : ?>
+                            <div class="midh-ws-tip">
+                                <strong>⏳ Comment fonctionne la validation ?</strong>
+                                <p>Lorsque vous cliquez sur <em>Soumettre à la relecture</em>, votre contenu est envoyé automatiquement à l’Éditeur ou l’Administrateur qui le publie sur le site.</p>
+                            </div>
+                        <?php elseif ($profile === 'admin') : ?>
+                            <div class="midh-ws-tip">
+                                <strong>🛡️ Contrôle Anti-Publicités : <?php echo $ads_hidden ? 'Actif' : 'Désactivé'; ?></strong>
+                                <p>Activez ou désactivez à tout moment l’affichage des notices d’extensions depuis le menu <a href="<?php echo esc_url(admin_url('admin.php?page=midh-workspace-control')); ?>">Anti-Pub &amp; Rôles</a> ou le bouton en haut de l’écran.</p>
+                            </div>
+                        <?php else : ?>
+                            <div class="midh-ws-tip">
+                                <strong>⚡ Publication instantanée sur midh-ci.org</strong>
+                                <p>Dès que vous cliquez sur <em>Publier</em> ou <em>Mettre à jour</em>, le portail public Next.js se synchronise automatiquement.</p>
+                            </div>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </div>
@@ -3999,8 +4585,8 @@ class MIDH_Headless_Core {
      * Traitement du téléchargement du fichier CSV d'exportation
      */
     public function export_subscribers_csv() {
-        if (!current_user_can('edit_posts')) {
-            wp_die(__('Autorisations insuffisantes.', 'midh-headless'));
+        if (!current_user_can('edit_others_posts')) {
+            wp_die(__('Autorisations insuffisantes.', 'midh-headless'), 403);
         }
         check_admin_referer('midh_export_subscribers_nonce');
 
@@ -4126,8 +4712,8 @@ class MIDH_Headless_Core {
      * Traitement de l'exportation CSV du registre des dons
      */
     public function export_donations_csv() {
-        if (!current_user_can('edit_posts')) {
-            wp_die(__('Autorisations insuffisantes.', 'midh-headless'));
+        if (!current_user_can('manage_options')) {
+            wp_die(__('Autorisations insuffisantes. Accès réservé aux administrateurs.', 'midh-headless'), 403);
         }
         check_admin_referer('midh_export_donations_nonce');
 
@@ -4842,8 +5428,8 @@ class MIDH_Headless_Core {
      * Traitement du téléchargement CSV des bénévoles
      */
     public function export_volunteers_csv() {
-        if (!current_user_can('edit_posts')) {
-            wp_die(__('Autorisations insuffisantes.', 'midh-headless'));
+        if (!current_user_can('edit_others_posts')) {
+            wp_die(__('Autorisations insuffisantes.', 'midh-headless'), 403);
         }
         check_admin_referer('midh_export_volunteers_nonce');
 
