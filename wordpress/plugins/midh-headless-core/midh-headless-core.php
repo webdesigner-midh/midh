@@ -3,7 +3,7 @@
  * Plugin Name: MIDH Headless Core
  * Plugin URI: https://midh-ci.org
  * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.2.0 : MIDH Workspace SaaS (nouveau design moderne + favicon MIDH), contrôle Anti-Publicités activable/désactivable, tableaux de bord & menus par rôle (Admin, Éditeur, Auteur, Contributeur avec workflow de validation), images mises en avant REST et métadonnées complètes.
- * Version: 2.2.0
+ * Version: 2.2.1
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -1548,13 +1548,82 @@ class MIDH_Headless_Core {
      */
     public function enqueue_admin_theme($hook) {
         $css_path = plugin_dir_path(__FILE__) . 'assets/admin-theme.css';
-        $ver = file_exists($css_path) ? filemtime($css_path) : '1.4.1';
+        $ver = '2.2.1-' . (file_exists($css_path) ? filemtime($css_path) : '1');
         wp_enqueue_style(
             'midh-admin-theme',
             plugin_dir_url(__FILE__) . 'assets/admin-theme.css',
             array(),
             $ver
         );
+
+        // Injection inline des styles critiques MIDH Workspace (immunisé contre le cache CSS LWS/navigateur)
+        $inline_workspace_css = '
+            #wpadminbar .midh-ab-brand { display:inline-flex !important; align-items:center !important; gap:7px !important; font-weight:800 !important; color:#0f172a !important; white-space:nowrap !important; }
+            #wpadminbar .midh-ab-logo { width:20px !important; height:20px !important; max-width:20px !important; max-height:20px !important; object-fit:contain !important; border-radius:4px !important; background:#fff !important; border:1px solid #e2e8f0 !important; flex-shrink:0 !important; }
+            #wpadminbar #wp-admin-bar-root-default, #wpadminbar #wp-admin-bar-top-secondary { display:flex !important; align-items:center !important; flex-wrap:nowrap !important; }
+            #wpadminbar #wp-admin-bar-my-account { margin-left:auto !important; white-space:nowrap !important; }
+            #wpadminbar #wp-admin-bar-midh-dashboard-home > a { padding:0 12px !important; }
+            body.midh-workspace #adminmenuback, body.midh-workspace #adminmenuwrap, body.midh-workspace #adminmenu { background:linear-gradient(180deg,#0f172a 0%,#111827 100%) !important; }
+            body.midh-workspace #adminmenu::before { content:"MIDH WORKSPACE" !important; color:#34d399 !important; }
+            body.midh-workspace #adminmenu li.current > a.menu-top, body.midh-workspace #adminmenu li.wp-has-current-submenu > a.wp-has-current-submenu { background:linear-gradient(135deg,#059669 0%,#10b981 100%) !important; border-radius:10px !important; }
+            body.index-php #dashboard-widgets-wrap, body.index-php #dashboard-widgets, body.index-php #dashboard-widgets .postbox-container, body.index-php #dashboard-widgets #postbox-container-1 { width:100% !important; max-width:100% !important; float:none !important; display:block !important; }
+            body.index-php #dashboard-widgets .postbox-container:not(#postbox-container-1) { display:none !important; }
+            #midh_dashboard_hub_widget { background:transparent !important; border:none !important; box-shadow:none !important; margin:0 !important; }
+            #midh_dashboard_hub_widget .postbox-header { display:none !important; }
+            #midh_dashboard_hub_widget .inside { padding:0 !important; margin:0 !important; }
+            .midh-ws-wrap { display:flex; flex-direction:column; gap:20px; padding-top:4px; }
+            .midh-ws-toast { display:flex; align-items:center; gap:10px; padding:12px 16px; border-radius:12px; font-size:13px; font-weight:600; }
+            .midh-ws-toast-warn { background:#fffbeb; border:1px solid #fde68a; color:#92400e; }
+            .midh-ws-toast-ok { background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; }
+            .midh-ws-hero { background:linear-gradient(135deg,#0f172a 0%,#134e4a 55%,#065f46 100%); color:#fff; border-radius:18px; padding:28px 32px; box-shadow:0 14px 32px -8px rgba(15,23,42,0.2); }
+            .midh-ws-hero-top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+            .midh-ws-role-chip { display:inline-flex; align-items:center; padding:4px 12px; border-radius:999px; background:rgba(52,211,153,0.16); border:1px solid rgba(52,211,153,0.4); color:#a7f3d0; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; }
+            .midh-ws-date { font-size:12px; color:#cbd5e1; text-transform:capitalize; font-weight:500; }
+            .midh-ws-hero h2 { margin:0 0 6px 0 !important; font-size:26px !important; color:#fff !important; }
+            .midh-ws-hero p { margin:0 0 20px 0 !important; color:#cbd5e1 !important; font-size:14px !important; max-width:720px; line-height:1.55; }
+            .midh-ws-actions { display:flex; flex-wrap:wrap; gap:10px; }
+            .midh-ws-btn-primary,.midh-ws-btn-secondary,.midh-ws-btn-ghost { display:inline-flex; align-items:center; gap:6px; padding:9px 16px; border-radius:10px; font-size:13px; font-weight:700; text-decoration:none !important; }
+            .midh-ws-btn-primary { background:#10b981; color:#fff !important; }
+            .midh-ws-btn-secondary { background:rgba(255,255,255,0.12); color:#fff !important; border:1px solid rgba(255,255,255,0.22); }
+            .midh-ws-btn-ghost { background:transparent; color:#a7f3d0 !important; border:1px solid rgba(167,243,208,0.35); }
+            .midh-ws-review-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; padding:16px 22px; border-radius:14px; background:#fff; border:1px solid #e2e8f0; }
+            .midh-ws-review-bar.has-pending { background:linear-gradient(90deg,#fffbeb 0%,#fff 65%); border-color:#fcd34d; }
+            .midh-ws-review-bar.is-clear { background:linear-gradient(90deg,#ecfdf5 0%,#fff 55%); border-color:#a7f3d0; }
+            .midh-ws-review-left { display:flex; align-items:center; gap:12px; }
+            .midh-ws-review-links { display:flex; flex-wrap:wrap; gap:8px; }
+            .midh-ws-review-links a { padding:6px 12px; border-radius:8px; background:#d97706; color:#fff !important; font-size:12px; font-weight:700; text-decoration:none !important; }
+            .midh-ws-contrib-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+            .midh-ws-mini-kpi { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:16px 20px; display:flex; align-items:center; justify-content:space-between; }
+            .midh-ws-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+            .midh-ws-card { background:#fff; border:1px solid #e2e8f0; border-top:3px solid var(--card-accent,#059669); border-radius:14px; padding:18px 20px; display:flex; flex-direction:column; justify-content:space-between; gap:12px; box-shadow:0 2px 10px rgba(15,23,42,0.03); }
+            .midh-ws-card-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+            .midh-ws-card-title { font-size:13px; font-weight:700; color:#334155; flex:1; }
+            .midh-ws-card-value { font-size:28px; font-weight:800; color:#0f172a; line-height:1.1; }
+            .midh-ws-card-footer { display:flex; align-items:center; justify-content:space-between; padding-top:10px; border-top:1px solid #f1f5f9; gap:8px; }
+            .midh-ws-link { font-size:12.5px; font-weight:600; color:#475569 !important; text-decoration:none !important; }
+            .midh-ws-quick { padding:5px 10px; border-radius:8px; background:#f1f5f9; color:#0f172a !important; font-size:11.5px; font-weight:700; text-decoration:none !important; }
+            .midh-ws-pending-pill { padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-size:11px; font-weight:700; }
+            .midh-ws-info-pill { padding:2px 8px; border-radius:999px; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; font-size:11px; font-weight:700; }
+            .midh-ws-widgets-row { display:grid; grid-template-columns:1.4fr 1fr; gap:16px; }
+            .midh-ws-panel { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:20px 22px; }
+            .midh-ws-panel-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #f1f5f9; }
+            .midh-ws-panel-head h3 { margin:0 !important; font-size:15px !important; color:#0f172a !important; }
+            .midh-ws-activity-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+            .midh-ws-activity-list li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border-radius:10px; background:#f8fafc; border:1px solid #f1f5f9; }
+            .midh-ws-act-main { display:flex; align-items:center; gap:8px; min-width:0; }
+            .midh-ws-act-type { font-size:10.5px; font-weight:700; text-transform:uppercase; padding:2px 7px; border-radius:6px; background:#e2e8f0; color:#334155; }
+            .midh-ws-act-title { font-size:13px; font-weight:600; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+            .midh-ws-act-meta { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+            .midh-ws-status-pill { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; border:1px solid transparent; }
+            .midh-ws-act-edit { font-size:12px; font-weight:700; color:#059669 !important; text-decoration:none !important; }
+            .midh-ws-tips { display:flex; flex-direction:column; gap:12px; }
+            .midh-ws-tip { padding:12px 14px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; }
+            .midh-ws-tip strong { display:block; font-size:13px; color:#0f172a; margin-bottom:4px; }
+            .midh-ws-tip p { margin:0 !important; font-size:12.5px; color:#475569; line-height:1.5; }
+            @media (max-width:1180px){ .midh-ws-grid{grid-template-columns:repeat(2,minmax(0,1fr));} .midh-ws-widgets-row{grid-template-columns:1fr;} }
+            @media (max-width:782px){ .midh-ws-grid,.midh-ws-contrib-summary{grid-template-columns:1fr;} }
+        ';
+        wp_add_inline_style('midh-admin-theme', $inline_workspace_css);
 
         global $post;
         $media_post_types = array('midh_team', 'midh_slide', 'midh_document', 'midh_gallery', 'midh_partner', 'midh_project');
@@ -1592,10 +1661,18 @@ class MIDH_Headless_Core {
         $wp_admin_bar->remove_node('site-name');
 
         if ($profile !== 'admin' || $this->is_admin_ads_hidden()) {
-            $wp_admin_bar->remove_node('wpseo-menu');
-            $wp_admin_bar->remove_node('lws-optimize');
-            $wp_admin_bar->remove_node('lws_optimize');
-            $wp_admin_bar->remove_node('googlesitekit-adminbar');
+            $all_nodes = $wp_admin_bar->get_nodes();
+            if (is_array($all_nodes)) {
+                foreach ($all_nodes as $node_id => $node_obj) {
+                    if (
+                        stripos((string) $node_id, 'lws') !== false ||
+                        stripos((string) $node_id, 'wpseo') !== false ||
+                        stripos((string) $node_id, 'googlesitekit') !== false
+                    ) {
+                        $wp_admin_bar->remove_node($node_id);
+                    }
+                }
+            }
         }
 
         $frontend_url = rtrim(get_option('midh_frontend_url', 'https://www.midh-ci.org'), '/');
@@ -1604,10 +1681,10 @@ class MIDH_Headless_Core {
         }
         $icon_url = esc_url($frontend_url . '/icon.png');
 
-        // Bouton App Logo : MIDH Workspace
+        // Bouton App Logo : MIDH Workspace (dimensions strictes en HTML + inline pour ne jamais déborder)
         $wp_admin_bar->add_node(array(
             'id'    => 'midh-dashboard-home',
-            'title' => '<span class="midh-ab-brand"><img src="' . $icon_url . '" alt="MIDH" class="midh-ab-logo" /><span>MIDH Workspace</span></span>',
+            'title' => '<span class="midh-ab-brand" style="display:inline-flex;align-items:center;gap:7px;"><img src="' . $icon_url . '" alt="MIDH" width="20" height="20" class="midh-ab-logo" style="width:20px !important;height:20px !important;max-width:20px !important;max-height:20px !important;object-fit:contain;border-radius:4px;display:inline-block;" /><span>MIDH Workspace</span></span>',
             'href'  => admin_url('index.php'),
             'meta'  => array(
                 'title' => 'Retourner au tableau de bord MIDH Workspace'
@@ -1616,8 +1693,8 @@ class MIDH_Headless_Core {
 
         // Badge de rôle dynamique
         $role_labels = array(
-            'admin'       => 'Administrateur',
-            'editor'      => 'Pôle Édition',
+            'admin'       => 'Admin',
+            'editor'      => 'Édition',
             'author'      => 'Rédacteur',
             'contributor' => 'Contributeur',
         );
@@ -1631,7 +1708,7 @@ class MIDH_Headless_Core {
         // Bouton d'accès direct au site public Next.js
         $wp_admin_bar->add_node(array(
             'id'    => 'midh-live-site',
-            'title' => 'Voir le site public ↗',
+            'title' => 'Site public ↗',
             'href'  => esc_url($frontend_url),
             'meta'  => array(
                 'target' => '_blank',
@@ -1645,13 +1722,13 @@ class MIDH_Headless_Core {
             $toggle_url = wp_nonce_url(admin_url('admin-post.php?action=midh_toggle_ads'), 'midh_toggle_ads_nonce');
             $wp_admin_bar->add_node(array(
                 'id'    => 'midh-toggle-ads',
-                'title' => $ads_hidden ? '🛡️ Anti-Pub : Actif' : '📢 Pubs visibles',
+                'title' => $ads_hidden ? '🛡️ Anti-Pub' : '📢 Pubs ON',
                 'href'  => esc_url($toggle_url),
                 'meta'  => array(
                     'class' => $ads_hidden ? 'midh-ab-ads-on' : 'midh-ab-ads-off',
                     'title' => $ads_hidden
-                        ? 'Cliquer pour réafficher temporairement les notices et bannières des extensions'
-                        : 'Cliquer pour masquer toutes les publicités et bannières parasites'
+                        ? 'Anti-Pub ACTIF — Cliquer pour réafficher temporairement les bannières'
+                        : 'Publicités visibles — Cliquer pour activer le mode Bureau Propre'
                 )
             ));
         }
