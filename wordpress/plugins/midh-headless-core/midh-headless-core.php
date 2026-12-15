@@ -2,8 +2,8 @@
 /**
  * Plugin Name: MIDH Headless Core
  * Plugin URI: https://midh-ci.org
- * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.2.2 : MIDH Workspace SaaS (nouveau design moderne + favicon MIDH), contrôle Anti-Publicités activable/désactivable (respect strict de .hidden), alignement barre supérieure & listes déroulantes, tableaux de bord & menus par rôle (Admin, Éditeur, Auteur, Contributeur avec workflow de validation), images mises en avant REST et métadonnées complètes.
- * Version: 2.2.2
+ * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.2.3 : MIDH Workspace SaaS (nouveau design moderne + favicon MIDH), fiabilisation complète des uploads Galerie & Documents (wp_enqueue_media, noms WebP uniques, URLs PDF accentuées), contrôle Anti-Publicités activable/désactivable, tableaux de bord & menus par rôle (Admin, Éditeur, Auteur, Contributeur avec workflow de validation), images mises en avant REST et métadonnées complètes.
+ * Version: 2.2.3
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -1548,7 +1548,7 @@ class MIDH_Headless_Core {
      */
     public function enqueue_admin_theme($hook) {
         $css_path = plugin_dir_path(__FILE__) . 'assets/admin-theme.css';
-        $ver = '2.2.2-' . (file_exists($css_path) ? filemtime($css_path) : '1');
+        $ver = '2.2.3-' . (file_exists($css_path) ? filemtime($css_path) : '1');
         wp_enqueue_style(
             'midh-admin-theme',
             plugin_dir_url(__FILE__) . 'assets/admin-theme.css',
@@ -1632,8 +1632,17 @@ class MIDH_Headless_Core {
         wp_add_inline_style('midh-admin-theme', $inline_workspace_css);
 
         global $post;
-        $media_post_types = array('midh_team', 'midh_slide', 'midh_document', 'midh_gallery', 'midh_partner', 'midh_project');
-        if ($hook === 'toplevel_page_midh-headless-settings' || (($hook === 'post.php' || $hook === 'post-new.php') && isset($post) && in_array($post->post_type, $media_post_types, true))) {
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        $current_pt = '';
+        if ($screen && !empty($screen->post_type)) {
+            $current_pt = $screen->post_type;
+        } elseif (isset($_GET['post_type'])) {
+            $current_pt = sanitize_key(wp_unslash($_GET['post_type']));
+        } elseif (isset($post) && !empty($post->post_type)) {
+            $current_pt = $post->post_type;
+        }
+        $media_post_types = array('post', 'midh_team', 'midh_slide', 'midh_document', 'midh_gallery', 'midh_partner', 'midh_project');
+        if ($hook === 'toplevel_page_midh-headless-settings' || (($hook === 'post.php' || $hook === 'post-new.php') && in_array($current_pt, $media_post_types, true))) {
             wp_enqueue_media();
         }
     }
@@ -2194,19 +2203,22 @@ class MIDH_Headless_Core {
             $editor = wp_get_image_editor($file_path);
             if (!is_wp_error($editor) && $editor->supports_mime_type('image/webp')) {
                 $file_info = pathinfo($file_path);
-                $webp_path = $file_info['dirname'] . '/' . $file_info['filename'] . '.webp';
+                $unique_webp_name = wp_unique_filename($file_info['dirname'], $file_info['filename'] . '.webp');
+                $webp_path = trailingslashit($file_info['dirname']) . $unique_webp_name;
 
                 // Sauvegarder directement au format WebP
                 $saved = $editor->save($webp_path, 'image/webp');
                 if (!is_wp_error($saved)) {
                     // Supprimer l'original non optimisé de manière sécurisée
                     $upload_dir = wp_upload_dir();
-                    if ($file_path !== $webp_path && strpos(realpath($file_path), realpath($upload_dir['basedir'])) === 0) {
+                    $real_src = realpath($file_path);
+                    $real_base = realpath($upload_dir['basedir']);
+                    if ($file_path !== $webp_path && $real_src && $real_base && strpos($real_src, $real_base) === 0) {
                         wp_delete_file($file_path);
                     }
 
                     $upload['file'] = $webp_path;
-                    $upload['url']  = str_replace('/' . $file_info['basename'], '/' . $file_info['filename'] . '.webp', $upload['url']);
+                    $upload['url']  = str_replace('/' . $file_info['basename'], '/' . $unique_webp_name, $upload['url']);
                     $upload['type'] = 'image/webp';
                 }
             }
@@ -2349,8 +2361,13 @@ class MIDH_Headless_Core {
                     : sanitize_text_field(wp_unslash($raw));
 
                 if (isset($rules['validate']) && $rules['validate'] === 'url') {
-                    if (!filter_var($sanitized, FILTER_VALIDATE_URL)) {
-                        $sanitized = '';
+                    if ($sanitized !== '') {
+                        $ascii_check = preg_replace_callback('/[^\x20-\x7E]/', function($m) {
+                            return rawurlencode($m[0]);
+                        }, str_replace(' ', '%20', $sanitized));
+                        if (!preg_match('#^https?://#i', $sanitized) || !filter_var($ascii_check, FILTER_VALIDATE_URL)) {
+                            $sanitized = '';
+                        }
                     }
                 }
 
@@ -2481,7 +2498,7 @@ class MIDH_Headless_Core {
                     <label for="midh_doc_category" style="display: block; font-weight: 600; margin-bottom: 6px; color: #0B3827;">
                         Catégorie / Badge du document :
                     </label>
-                    <select name="midh_doc_category" id="midh_doc_category" style="width: 100%; height: 38px; border-radius: 6px; border: 1px solid #c3d0c7;">
+                    <select name="midh_doc_category" id="midh_doc_category" style="width: 100%; min-height: 40px; height: auto; padding: 6px 32px 6px 12px; line-height: 1.45; border-radius: 6px; border: 1px solid #c3d0c7;">
                         <option value="rapport_annuel" <?php selected($category, 'rapport_annuel'); ?>>📊 Rapport annuel d'activités</option>
                         <option value="declaration" <?php selected($category, 'declaration'); ?>>⚖️ Déclaration &amp; Communiqué officiel</option>
                         <option value="guide" <?php selected($category, 'guide'); ?>>📘 Guide juridique &amp; Manuel citoyen</option>
@@ -2524,6 +2541,10 @@ class MIDH_Headless_Core {
             var docUploader;
             $('#midh_upload_doc_btn').on('click', function(e) {
                 e.preventDefault();
+                if (typeof wp === 'undefined' || !wp.media) {
+                    alert('La médiathèque est en cours de chargement. Rechargez la page (Ctrl+F5) puis réessayez.');
+                    return;
+                }
                 if (docUploader) {
                     docUploader.open();
                     return;
@@ -3538,6 +3559,7 @@ class MIDH_Headless_Core {
                     </div>
 
                     <input type="hidden" name="midh_media_url" id="midh_media_url" value="<?php echo esc_url($media_url); ?>" />
+                    <input type="hidden" name="midh_media_id" id="midh_media_id" value="<?php echo esc_attr(get_post_thumbnail_id($post->ID) ?: ''); ?>" />
                     <div id="midh_gal_preview_wrap">
                         <?php if ($media_url): ?>
                             <img src="<?php echo esc_url($media_url); ?>" id="midh_gal_preview_img" class="midh-preview-img" alt="Aperçu du média" />
@@ -3682,6 +3704,10 @@ class MIDH_Headless_Core {
             var galUploader;
             $('#midh_gal_upload_btn').on('click', function(e) {
                 e.preventDefault();
+                if (typeof wp === 'undefined' || !wp.media) {
+                    alert('La médiathèque est en cours de chargement. Rechargez la page (Ctrl+F5) puis réessayez.');
+                    return;
+                }
                 if (galUploader) {
                     galUploader.open();
                     return;
@@ -3694,8 +3720,9 @@ class MIDH_Headless_Core {
                 });
                 galUploader.on('select', function() {
                     var attachment = galUploader.state().get('selection').first().toJSON();
-                    var url = attachment.sizes && attachment.sizes.large ? attachment.sizes.large.url : attachment.url;
+                    var url = attachment.url || (attachment.sizes && attachment.sizes.large ? attachment.sizes.large.url : '');
                     $('#midh_media_url').val(url);
+                    $('#midh_media_id').val(attachment.id || '');
                     $('#midh_gal_preview_img').attr('src', url).show();
                     $('#midh_gal_remove_btn').show();
                     $('#midh_gal_upload_btn').html('📷 Remplacer la photo');
@@ -3712,6 +3739,7 @@ class MIDH_Headless_Core {
             $('#midh_gal_remove_btn').on('click', function(e) {
                 e.preventDefault();
                 $('#midh_media_url').val('');
+                $('#midh_media_id').val('');
                 $('#midh_gal_preview_img').attr('src', '').hide();
                 $(this).hide();
                 $('#midh_gal_upload_btn').html('📷 Choisir depuis la médiathèque');
@@ -3783,9 +3811,13 @@ class MIDH_Headless_Core {
             }
         }
 
+        $media_id = isset($_POST['midh_media_id']) ? absint($_POST['midh_media_id']) : 0;
+
         if (!empty($media_url)) {
             update_post_meta($post_id, 'media_url', $media_url);
-            if (!has_post_thumbnail($post_id)) {
+            if ($media_id > 0) {
+                set_post_thumbnail($post_id, $media_id);
+            } elseif (!has_post_thumbnail($post_id)) {
                 $attach_id = attachment_url_to_postid($media_url);
                 if ($attach_id) {
                     set_post_thumbnail($post_id, $attach_id);

@@ -381,7 +381,7 @@ export default function GalleryClient({
                   Les reportages institutionnels, débats télévisés et déclarations officielles du MIDH sont en cours de référencement par le secrétariat.
                 </p>
                 <div className="pt-2 text-xs font-semibold text-emerald-800 bg-emerald-50 px-4 py-2 rounded-full border border-emerald-200/60">
-                  🎥 Les administrateurs peuvent intégrer des vidéos YouTube ou Facebook directement depuis le back-office WordPress.
+                  🎥 Les prochains reportages vidéo et interviews terrain du MIDH apparaîtront bientôt ici.
                 </div>
               </div>
             )}

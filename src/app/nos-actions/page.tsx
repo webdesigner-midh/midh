@@ -76,7 +76,7 @@ export default async function NosActionsPage() {
               Projets et actions sur le terrain
             </h2>
             <p className="font-body-sm text-body-sm text-tertiary">
-              Programmes en cours d&apos;exécution ou archivés, synchronisés via l&apos;API WordPress Headless
+              Programmes en cours d&apos;exécution et actions menées par le MIDH sur l&apos;ensemble du territoire national.
             </p>
           </div>
 

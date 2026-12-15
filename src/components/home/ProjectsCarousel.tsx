@@ -87,7 +87,7 @@ export default function ProjectsCarousel({ projects }: ProjectsCarouselProps) {
               Nos actions et projets sur le terrain.
             </h2>
             <p className="font-body-lg text-sm sm:text-base md:text-body-lg text-on-surface-variant">
-              Emplacements réservés pour les projets et programmes opérationnels du MIDH (données administrables en temps réel depuis le back-office WordPress).
+              Découvrez les projets et programmes opérationnels déployés par le MIDH pour la promotion et la défense des droits humains en Côte d&apos;Ivoire.
             </p>
           </div>
 
@@ -158,7 +158,7 @@ export default function ProjectsCarousel({ projects }: ProjectsCarouselProps) {
                         [{project.statusLabel}]
                       </span>
                       <span className="font-caption text-caption text-outline mt-1">
-                        {project.period || 'Visuel / Illustration à renseigner'}
+                        {project.period || 'Programme officiel du MIDH'}
                       </span>
                     </>
                   )}

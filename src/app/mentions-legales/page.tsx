@@ -36,12 +36,12 @@ export default function MentionsLegalesPage() {
           </section>
 
           <section>
-            <h2 className="font-title-lg text-[#0B3827] font-bold mb-2">3. Hébergement de l&apos;application</h2>
+            <h2 className="font-title-lg text-[#0B3827] font-bold mb-2">3. Hébergement du portail</h2>
             <p>
-              Le frontend applicatif Next.js est conçu pour un déploiement sécurisé sur infrastructure cloud haute disponibilité (ex. Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723).
+              Le portail institutionnel du MIDH est hébergé sur une infrastructure cloud haute disponibilité (Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723).
             </p>
             <p className="mt-1">
-              Le back-office WordPress Headless est hébergé sur infrastructure dédiée PHP/MySQL avec chiffrement SSL/TLS continu.
+              La plateforme éditoriale et la médiathèque sont hébergées sur une infrastructure serveur dédiée sécurisée avec chiffrement SSL/TLS continu.
             </p>
           </section>
 

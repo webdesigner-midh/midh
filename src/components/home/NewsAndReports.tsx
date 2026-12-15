@@ -117,7 +117,7 @@ export default function NewsAndReports({ initialArticles, documents }: NewsAndRe
                         [{currentArticle.categoryLabel}]
                       </span>
                       <span className="font-caption text-caption text-secondary mt-1">
-                        Image mise en avant WordPress
+                        Visuel officiel MIDH
                       </span>
                     </div>
                   )}
@@ -216,7 +216,7 @@ export default function NewsAndReports({ initialArticles, documents }: NewsAndRe
                   Aucune publication pour le moment
                 </h3>
                 <p className="font-body-sm text-sm text-secondary max-w-sm">
-                  Les nouveaux communiqués et déclarations officielles publiés dans WordPress s&apos;afficheront automatiquement ici.
+                  Les prochains communiqués, déclarations officielles et actualités du MIDH seront publiés ici.
                 </p>
               </div>
             )}
@@ -230,7 +230,7 @@ export default function NewsAndReports({ initialArticles, documents }: NewsAndRe
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <span className="px-2.5 py-0.5 rounded bg-secondary-container/60 text-primary font-label-md text-label-md font-semibold">
-                      [Rapport officiel]
+                      Rapport officiel
                     </span>
                     <span className="font-caption text-caption text-tertiary">
                       {featuredDoc.fileFormat} · {featuredDoc.fileSize}
