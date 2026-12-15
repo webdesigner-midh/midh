@@ -2,8 +2,8 @@
 /**
  * Plugin Name: MIDH Headless Core
  * Plugin URI: https://midh-ci.org
- * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.2.0 : MIDH Workspace SaaS (nouveau design moderne + favicon MIDH), contrôle Anti-Publicités activable/désactivable, tableaux de bord & menus par rôle (Admin, Éditeur, Auteur, Contributeur avec workflow de validation), images mises en avant REST et métadonnées complètes.
- * Version: 2.2.1
+ * Description: Extension officielle du Mouvement Ivoirien des Droits Humains (MIDH) - Version 2.2.2 : MIDH Workspace SaaS (nouveau design moderne + favicon MIDH), contrôle Anti-Publicités activable/désactivable (respect strict de .hidden), alignement barre supérieure & listes déroulantes, tableaux de bord & menus par rôle (Admin, Éditeur, Auteur, Contributeur avec workflow de validation), images mises en avant REST et métadonnées complètes.
+ * Version: 2.2.2
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -1548,7 +1548,7 @@ class MIDH_Headless_Core {
      */
     public function enqueue_admin_theme($hook) {
         $css_path = plugin_dir_path(__FILE__) . 'assets/admin-theme.css';
-        $ver = '2.2.1-' . (file_exists($css_path) ? filemtime($css_path) : '1');
+        $ver = '2.2.2-' . (file_exists($css_path) ? filemtime($css_path) : '1');
         wp_enqueue_style(
             'midh-admin-theme',
             plugin_dir_url(__FILE__) . 'assets/admin-theme.css',
@@ -1558,11 +1558,17 @@ class MIDH_Headless_Core {
 
         // Injection inline des styles critiques MIDH Workspace (immunisé contre le cache CSS LWS/navigateur)
         $inline_workspace_css = '
+            #wpadminbar .quicklinks { display:flex !important; align-items:center !important; justify-content:space-between !important; width:100% !important; height:48px !important; }
             #wpadminbar .midh-ab-brand { display:inline-flex !important; align-items:center !important; gap:7px !important; font-weight:800 !important; color:#0f172a !important; white-space:nowrap !important; }
             #wpadminbar .midh-ab-logo { width:20px !important; height:20px !important; max-width:20px !important; max-height:20px !important; object-fit:contain !important; border-radius:4px !important; background:#fff !important; border:1px solid #e2e8f0 !important; flex-shrink:0 !important; }
-            #wpadminbar #wp-admin-bar-root-default, #wpadminbar #wp-admin-bar-top-secondary { display:flex !important; align-items:center !important; flex-wrap:nowrap !important; }
-            #wpadminbar #wp-admin-bar-my-account { margin-left:auto !important; white-space:nowrap !important; }
+            #wpadminbar #wp-admin-bar-root-default, #wpadminbar #wp-admin-bar-top-secondary { display:flex !important; align-items:center !important; flex-wrap:nowrap !important; float:none !important; position:static !important; }
+            #wpadminbar #wp-admin-bar-top-secondary { margin-left:auto !important; }
+            #wpadminbar #wp-admin-bar-my-account { white-space:nowrap !important; }
             #wpadminbar #wp-admin-bar-midh-dashboard-home > a { padding:0 12px !important; }
+            #screen-meta-links { top:0 !important; }
+            #screen-meta { margin-top:0 !important; }
+            body.wp-admin select { padding:6px 32px 6px 12px !important; line-height:1.45 !important; min-height:38px !important; height:auto !important; box-sizing:border-box !important; }
+            body.midh-ads-hidden .hidden, body.midh-ads-hidden #lost-connection-notice.hidden, body.midh-ads-hidden #local-storage-notice.hidden { display:none !important; }
             body.midh-workspace #adminmenuback, body.midh-workspace #adminmenuwrap, body.midh-workspace #adminmenu { background:linear-gradient(180deg,#0f172a 0%,#111827 100%) !important; }
             body.midh-workspace #adminmenu::before { content:"MIDH WORKSPACE" !important; color:#34d399 !important; }
             body.midh-workspace #adminmenu li.current > a.menu-top, body.midh-workspace #adminmenu li.wp-has-current-submenu > a.wp-has-current-submenu { background:linear-gradient(135deg,#059669 0%,#10b981 100%) !important; border-radius:10px !important; }
@@ -3255,7 +3261,7 @@ class MIDH_Headless_Core {
                     <label for="midh_slide_icon" style="display: block; font-weight: 600; margin-bottom: 6px; color: #0B3827;">
                         <?php _e('Icône Material Symbols :', 'midh-headless'); ?>
                     </label>
-                    <select name="midh_slide_icon" id="midh_slide_icon" style="width: 100%; height: 38px; border-radius: 6px; border: 1px solid #c3d0c7;">
+                    <select name="midh_slide_icon" id="midh_slide_icon" style="width: 100%; min-height: 40px; height: auto; padding: 6px 32px 6px 12px; line-height: 1.45; border-radius: 6px; border: 1px solid #c3d0c7;">
                         <option value="diversity_3" <?php selected($icon, 'diversity_3'); ?>>👥 diversity_3 (Communauté / Dialogue)</option>
                         <option value="school" <?php selected($icon, 'school'); ?>>🎓 school (Formation / Éducation)</option>
                         <option value="gavel" <?php selected($icon, 'gavel'); ?>>⚖️ gavel (Justice / Juridique)</option>

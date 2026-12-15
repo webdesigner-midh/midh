@@ -61,7 +61,7 @@ html.wp-toolbar {
 
 /* Onglets d'aide et options de l'écran (Screen Options & Aide) parfaitement alignés et visibles */
 #screen-meta-links {
-  top: 48px !important;
+  top: 0 !important;
   z-index: 100 !important;
   margin: 0 24px 0 0 !important;
 }
@@ -89,7 +89,7 @@ html.wp-toolbar {
 }
 
 #screen-meta {
-  margin-top: 48px !important;
+  margin-top: 0 !important;
   background: #ffffff !important;
   border-bottom: 1px solid var(--midh-outline-variant) !important;
   border-radius: 0 0 var(--midh-radius-md) var(--midh-radius-md) !important;
@@ -519,6 +519,14 @@ input[type="text"], input[type="email"], input[type="password"], input[type="url
   color: var(--midh-on-surface) !important;
   box-shadow: none !important;
   transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+body.wp-admin select {
+  padding: 6px 32px 6px 12px !important;
+  line-height: 1.45 !important;
+  min-height: 38px !important;
+  height: auto !important;
+  box-sizing: border-box !important;
 }
 
 input:focus, textarea:focus, select:focus {
@@ -1422,6 +1430,27 @@ body.midh-workspace #wpadminbar {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
 }
 
+body.midh-workspace #wpadminbar .quicklinks {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  height: 48px !important;
+}
+
+body.midh-workspace #wpadminbar #wp-admin-bar-root-default,
+body.midh-workspace #wpadminbar #wp-admin-bar-top-secondary {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  float: none !important;
+  position: static !important;
+}
+
+body.midh-workspace #wpadminbar #wp-admin-bar-top-secondary {
+  margin-left: auto !important;
+}
+
 .midh-ab-brand {
   display: inline-flex !important;
   align-items: center !important;
@@ -1997,13 +2026,20 @@ body.midh-ads-hidden .crisp-client {
   display: none !important;
 }
 
-/* Garder toujours visibles les vraies confirmations d'enregistrement et erreurs critiques */
-body.midh-ads-hidden .notice.notice-success,
-body.midh-ads-hidden .notice.notice-error,
-body.midh-ads-hidden div.updated,
-body.midh-ads-hidden div.error,
-body.midh-ads-hidden #message {
+/* Garder toujours visibles les vraies confirmations d'enregistrement et erreurs critiques
+   tout en respectant strictement la classe .hidden de WordPress (ex: #lost-connection-notice) */
+body.midh-ads-hidden .notice.notice-success:not(.hidden),
+body.midh-ads-hidden .notice.notice-error:not(.hidden),
+body.midh-ads-hidden div.updated:not(.hidden),
+body.midh-ads-hidden div.error:not(.hidden),
+body.midh-ads-hidden #message:not(.hidden) {
   display: block !important;
+}
+
+body.midh-ads-hidden .hidden,
+body.midh-ads-hidden #lost-connection-notice.hidden,
+body.midh-ads-hidden #local-storage-notice.hidden {
+  display: none !important;
 }
 
 

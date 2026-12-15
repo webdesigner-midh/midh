@@ -3,7 +3,7 @@
  * Plugin Name: MIDH AI
  * Plugin URI: https://midh-ci.org
  * Description: Assistant d'intelligence artificielle officiel du Mouvement Ivoirien des Droits Humains (MIDH). Assistant éditorial pour la rédaction d'articles et projets dans Gutenberg (Google Gemini), et moteur de connaissances pour le chatbot citoyen.
- * Version: 1.2.1
+ * Version: 1.2.2
  * Author: MIDH Tech & Architecture
  * Author URI: https://midh-ci.org
  * License: GPL-2.0+
@@ -115,7 +115,7 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
                     'active'  => true,
                     'has_key' => $has_key,
                     'model'   => $this->resolve_active_model(),
-                    'version' => '1.2.1',
+                    'version' => '1.2.2',
                 ), 200);
             },
             'permission_callback' => '__return_true',
@@ -146,15 +146,27 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
     /**
      * Appelle Google Gemini API avec fallback automatique sur les modèles stables
      */
-    private function call_gemini_with_fallback($api_key, $system_prompt, $contents, $max_tokens = 1024, $timeout = 30) {
+    private function call_gemini_with_fallback($api_key, $system_prompt, $contents, $max_tokens = 1024, $timeout = 25, $fast_mode = false) {
         $primary = $this->resolve_active_model();
-        $candidates = array_values(array_unique(array(
-            $primary,
-            'gemini-3.5-flash-lite',
-            'gemini-2.5-flash',
-            'gemini-3.8-flash',
-            'gemini-3.6-flash',
-        )));
+        if ($fast_mode) {
+            // Pour le chat public : toujours privilégier le modèle rapide afin d'éviter tout timeout PHP/Next.js
+            $candidates = array_values(array_unique(array(
+                'gemini-3.5-flash-lite',
+                'gemini-2.5-flash',
+                'gemini-3.6-flash',
+                $primary,
+            )));
+            $attempt_timeout = min((int) $timeout, 10);
+        } else {
+            $candidates = array_values(array_unique(array(
+                $primary,
+                'gemini-3.5-flash-lite',
+                'gemini-2.5-flash',
+                'gemini-3.6-flash',
+                'gemini-3.8-flash',
+            )));
+            $attempt_timeout = min((int) $timeout, 25);
+        }
 
         $last_status = 500;
         $last_error  = 'Réponse inattendue de Gemini API.';
@@ -178,7 +190,7 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
             $response = wp_remote_post($url, array(
                 'headers' => array('Content-Type' => 'application/json'),
                 'body'    => wp_json_encode($body),
-                'timeout' => $timeout,
+                'timeout' => $attempt_timeout,
             ));
 
             if (is_wp_error($response)) {
@@ -265,7 +277,7 @@ Rédige toujours en français avec un vocabulaire soigné, structuré avec des s
             )
         );
 
-        $result = $this->call_gemini_with_fallback($api_key, $system_prompt, $contents, 2048, 35);
+        $result = $this->call_gemini_with_fallback($api_key, $system_prompt, $contents, 2048, 25, false);
         if (is_wp_error($result)) {
             return $result;
         }
@@ -344,7 +356,7 @@ Directives : Réponds toujours de manière courtoise, concise, chaleureuse et ri
             }
         }
 
-        $result = $this->call_gemini_with_fallback($api_key, $system_knowledge, $contents, 800, 25);
+        $result = $this->call_gemini_with_fallback($api_key, $system_knowledge, $contents, 800, 10, true);
         if (is_wp_error($result)) {
             return $result;
         }
